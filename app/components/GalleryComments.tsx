@@ -8,6 +8,8 @@ const COMMENT_PREVIEW_INTERVAL = 4_000;
 
 export function GalleryComments({ mediaId }: { mediaId: string }) {
   const sheet = useRef<HTMLDialogElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const messageInput = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const titleId = useId();
   const [comments, setComments] = useState<Comment[]>([]);
@@ -47,6 +49,14 @@ export function GalleryComments({ mediaId }: { mediaId: string }) {
     return () => window.clearInterval(timer);
   }, [commentCount, mediaId, sheetOpen]);
 
+  function openComments(compose = false) {
+    const dialog = sheet.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    setSheetOpen(true);
+    if (compose) (name.trim() ? messageInput : nameInput).current?.focus();
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!name.trim() || !message.trim() || busy) return;
@@ -67,10 +77,18 @@ export function GalleryComments({ mediaId }: { mediaId: string }) {
   const preview = comments[previewIndex] ?? comments[0];
   return (
     <div className="shrink-0 bg-[#141414] px-3 pb-[env(safe-area-inset-bottom)] text-white">
-      <button type="button" aria-haspopup="dialog" aria-label={commentCount ? `Open comments (${commentCount})` : 'Add a comment'} onClick={() => { if (sheet.current) { sheet.current.showModal(); setSheetOpen(true); } }} className="mx-auto flex min-h-11 w-full max-w-lg items-center gap-3 px-2 text-left text-sm focus-visible:outline-2">
-        <MessageCircle size={20} className="shrink-0" aria-hidden="true" />
-        <span className="truncate text-white/80">{preview ? <><strong className="mr-2 text-white">{preview.name}</strong>{preview.message}</> : 'Add a comment…'}</span>
-      </button>
+      <div className="mx-auto w-full max-w-lg pb-2 text-sm">
+        {preview && (
+          <button type="button" aria-haspopup="dialog" onClick={() => openComments()} className="flex min-h-10 w-full items-center px-3 text-left text-white/80 focus-visible:outline-2">
+            <span className="sr-only">Open comments: </span>
+            <span className="truncate"><strong className="text-white">{preview.name}</strong>{' '}{preview.message}</span>
+          </button>
+        )}
+        <button type="button" aria-haspopup="dialog" onClick={() => openComments(true)} className="flex min-h-11 w-full items-center gap-3 rounded-full border border-white/20 px-3 text-left text-white/80 hover:bg-white/10 focus-visible:outline-2">
+          <MessageCircle size={20} className="shrink-0" aria-hidden="true" />
+          Add a comment…
+        </button>
+      </div>
       <dialog ref={sheet} aria-labelledby={titleId} onClose={() => setSheetOpen(false)} onKeyDown={(event) => event.stopPropagation()} className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[min(72dvh,36rem)] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-[#262626]/95 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-white backdrop-blur-xl backdrop:bg-black/45" onClick={(event) => { event.stopPropagation(); if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) sheet.current?.close(); } }}>
         <div aria-hidden="true" className="mx-auto h-1 w-8 rounded-full bg-white/35" />
         <div className="flex items-center justify-between border-b border-white/10 pb-1">
@@ -86,9 +104,9 @@ export function GalleryComments({ mediaId }: { mediaId: string }) {
           )) : <p className="py-3 text-center text-white/65">Be the first to leave a comment.</p>}
         </div>
         <form onSubmit={submit} className="space-y-2 border-t border-white/10 pt-3">
-          <input aria-label="Your name" autoComplete="nickname" required value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Your name" className="h-11 w-full rounded-full bg-white/10 px-4 text-base outline-none placeholder:text-white/55 focus:ring-1 focus:ring-white/60" />
+          <input ref={nameInput} aria-label="Your name" autoComplete="nickname" required value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Your name" className="h-11 w-full rounded-full bg-white/10 px-4 text-base outline-none placeholder:text-white/55 focus:ring-1 focus:ring-white/60" />
           <div className="flex gap-2">
-            <input aria-label="Add a comment" required value={message} onChange={(event) => setMessage(event.target.value)} maxLength={280} placeholder="Add a comment…" className="h-11 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-base outline-none placeholder:text-white/55 focus:ring-1 focus:ring-white/60" />
+            <input ref={messageInput} aria-label="Add a comment" required value={message} onChange={(event) => setMessage(event.target.value)} maxLength={280} placeholder="Add a comment…" className="h-11 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-base outline-none placeholder:text-white/55 focus:ring-1 focus:ring-white/60" />
             <button type="submit" disabled={busy || loadState !== 'ready' || !name.trim() || !message.trim()} aria-label={busy ? 'Sending comment' : 'Send comment'} className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#262626] focus-visible:outline-2 disabled:opacity-50"><Send size={17} aria-hidden="true" /></button>
           </div>
           {sendError && <p role="alert" className="text-sm text-red-200">Comment wasn’t sent. Try again.</p>}
