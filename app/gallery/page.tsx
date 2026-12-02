@@ -69,6 +69,9 @@ export default function GalleryPage() {
 
   const selectedItem = selectedIndex !== null ? filteredItems[selectedIndex] ?? null : null;
 
+  // Masonry: every 5th tile spans large for editorial rhythm
+  const isFeatureTile = (idx: number) => idx % 5 === 0;
+
   const handlePrev = () => {
     if (selectedIndex === null || filteredItems.length === 0) return;
     setSelectedIndex((selectedIndex - 1 + filteredItems.length) % filteredItems.length);
@@ -79,14 +82,29 @@ export default function GalleryPage() {
     setSelectedIndex((selectedIndex + 1) % filteredItems.length);
   };
 
+  useEffect(() => {
+    if (selectedIndex === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedIndex(null);
+      if (e.key === 'ArrowLeft') handlePrev();
+      if (e.key === 'ArrowRight') handleNext();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedIndex, filteredItems.length]);
+
   return (
     <div className="min-h-screen bg-[#FCFAF7] text-[#4A443F] px-5 py-10 md:py-14">
       <div className="max-w-3xl mx-auto space-y-8">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center justify-between"
+        >
           <Link
             href="/"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/80 border border-[#D6C7B5]/30 text-[10px] font-black uppercase tracking-[0.2em] text-[#4A443F] shadow-sm hover:bg-white transition-all"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/80 border border-[#D6C7B5]/30 text-[10px] font-black uppercase tracking-[0.2em] text-[#4A443F] shadow-sm hover:bg-white hover:shadow-md transition-all"
           >
             <ArrowLeft size={14} />
             Invite
@@ -94,22 +112,48 @@ export default function GalleryPage() {
           <span className="text-[9px] font-bold uppercase tracking-[0.3em] text-[#A39584]">
             08.08.2026
           </span>
-        </div>
+        </motion.div>
 
-        <div className="text-center space-y-2">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="text-center space-y-3"
+        >
           <p className="text-[9px] font-black uppercase tracking-[0.35em] text-[#A39584]">
             Aimi Najwa &amp; Zulhilmi
           </p>
-          <h1 className="text-2xl md:text-3xl font-serif italic text-[#4A443F]">
-            Post-Wedding Gallery
+          <h1 className="text-3xl md:text-4xl font-serif italic text-[#4A443F]">
+            Post-Wedding{' '}
+            <span className="relative inline-block">
+              Gallery
+              <svg
+                className="absolute -bottom-1.5 left-0 w-full"
+                viewBox="0 0 100 8"
+                preserveAspectRatio="none"
+                fill="none"
+              >
+                <path
+                  d="M2 6 Q 25 1, 50 4 T 98 3"
+                  stroke="#D6C7B5"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>
           </h1>
           <p className="text-[11px] text-[#A39584] tracking-wide">
             Photobooth, Photoshoot &amp; Wedding Videos
           </p>
-        </div>
+        </motion.div>
 
         {/* Category Filter Tabs */}
-        <div className="flex bg-[#F3EFE9] p-1 rounded-full border border-[#D6C7B5]/20 shadow-inner overflow-x-auto scrollbar-hide">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="relative bg-[#F3EFE9] p-1 rounded-full border border-[#D6C7B5]/20 shadow-inner overflow-x-auto scrollbar-hide"
+        >
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -117,16 +161,25 @@ export default function GalleryPage() {
                 setActiveTab(tab.id);
                 setSelectedIndex(null);
               }}
-              className={`flex-1 min-w-[82px] py-2.5 px-3 rounded-full text-[9px] font-black uppercase tracking-[0.18em] transition-all whitespace-nowrap ${
+              className={`relative flex-1 min-w-[82px] py-2.5 px-3 rounded-full text-[9px] font-black uppercase tracking-[0.18em] transition-all whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'bg-white shadow-sm text-[#4A443F]'
                   : 'text-[#A39584] hover:text-[#4A443F]'
               }`}
             >
-              {tab.label} ({counts[tab.id]})
+              {tab.label}
+              <span
+                className={`ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[8px] font-black transition-colors ${
+                  activeTab === tab.id
+                    ? 'bg-[#4A443F] text-white'
+                    : 'bg-[#D6C7B5]/30 text-[#A39584]'
+                }`}
+              >
+                {counts[tab.id]}
+              </span>
             </button>
           ))}
-        </div>
+        </motion.div>
 
         {/* Media Grid or Empty State */}
         {filteredItems.length === 0 ? (
@@ -164,19 +217,21 @@ export default function GalleryPage() {
             </div>
           </motion.div>
         ) : (
-          <motion.div
-            layout
-            className="grid grid-cols-2 sm:grid-cols-3 gap-3 md:gap-4"
-          >
+          <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 auto-rows-[150px] sm:auto-rows-[190px] gap-3 md:gap-4">
             {filteredItems.map((item, idx) => (
               <motion.button
                 key={item.id}
                 type="button"
                 layout
-                initial={{ opacity: 0, scale: 0.96 }}
+                initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: Math.min(idx * 0.04, 0.5) }}
                 onClick={() => setSelectedIndex(idx)}
-                className="relative aspect-square rounded-2xl overflow-hidden bg-[#F3EFE9] border border-[#D6C7B5]/20 shadow-sm group text-left"
+                className={`relative rounded-[1.4rem] overflow-hidden bg-[#F3EFE9] border border-[#D6C7B5]/20 shadow-sm group text-left ${
+                  isFeatureTile(idx)
+                    ? 'row-span-2 col-span-2'
+                    : ''
+                }`}
               >
                 {item.category === 'video' ? (
                   <>
@@ -184,7 +239,7 @@ export default function GalleryPage() {
                       <img
                         src={item.thumbnail}
                         alt={item.title || 'Wedding video'}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                       />
                     ) : (
                       <video
@@ -192,10 +247,10 @@ export default function GalleryPage() {
                         muted
                         playsInline
                         preload="metadata"
-                        className="w-full h-full object-cover"
+                        className="absolute inset-0 w-full h-full object-cover"
                       />
                     )}
-                    <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                    <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors duration-500 flex items-center justify-center">
                       <div className="w-11 h-11 rounded-full bg-white/90 text-[#4A443F] flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
                         <Play size={16} fill="currentColor" className="ml-0.5" />
                       </div>
@@ -206,11 +261,19 @@ export default function GalleryPage() {
                     src={item.src}
                     alt={item.title || item.category}
                     loading="lazy"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                   />
                 )}
 
-                <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-white/85 backdrop-blur-sm text-[8px] font-black uppercase tracking-widest text-[#4A443F]">
+                {/* soft gradient + hover overlay */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                {item.title && (
+                  <span className="absolute bottom-2.5 left-3 right-3 text-white text-[10px] font-semibold tracking-wide truncate opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-500 drop-shadow">
+                    {item.title}
+                  </span>
+                )}
+
+                <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-white/85 backdrop-blur-sm text-[8px] font-black uppercase tracking-widest text-[#4A443F] group-hover:bg-white transition-colors">
                   {item.category}
                 </span>
               </motion.button>
@@ -219,7 +282,7 @@ export default function GalleryPage() {
         )}
 
         {/* Footer */}
-        <div className="flex flex-col items-center pt-6 pb-4">
+        <div className="flex flex-col items-center pt-8 pb-4 space-y-2">
           <div className="flex items-center gap-4">
             <div className="h-[1px] w-8 bg-[#A39584]/20" />
             <span className="text-[7px] text-[#A39584]/60 uppercase tracking-[0.5em]">
@@ -227,6 +290,11 @@ export default function GalleryPage() {
             </span>
             <div className="h-[1px] w-8 bg-[#A39584]/20" />
           </div>
+          {allItems.length > 0 && (
+            <span className="text-[8px] uppercase tracking-[0.3em] text-[#A39584]/50">
+              {allItems.length} memories captured
+            </span>
+          )}
         </div>
       </div>
 
@@ -252,13 +320,20 @@ export default function GalleryPage() {
                   {selectedItem.category}
                   {selectedItem.title ? ` · ${selectedItem.title}` : ''}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedIndex(null)}
-                  className="p-2 rounded-full bg-[#F3EFE9] text-[#4A443F] hover:bg-[#E8DED1] transition-colors"
-                >
-                  <X size={16} />
-                </button>
+                <div className="flex items-center gap-2">
+                  {filteredItems.length > 1 && (
+                    <span className="text-[9px] font-bold tracking-widest text-[#A39584]">
+                      {selectedIndex! + 1} / {filteredItems.length}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIndex(null)}
+                    className="p-2 rounded-full bg-[#F3EFE9] text-[#4A443F] hover:bg-[#E8DED1] transition-colors"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
               </div>
 
               <div className="relative rounded-2xl overflow-hidden bg-black/5 flex items-center justify-center max-h-[75vh]">
