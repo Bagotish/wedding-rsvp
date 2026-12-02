@@ -24,6 +24,10 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 Run `supabase/migrations/20261202000000_gallery_comments.sql` once in the linked Supabase project's SQL Editor before enabling gallery comments in production. The app uses the existing Supabase URL and anon key. Guests can read and post public comments without signing in; the public roles cannot edit or delete them. If needed, remove unwanted comments from `gallery_comments` in the Supabase Table Editor.
 
+## Gallery video playback
+
+The in-page player streams videos from the configured Wedding Films and Photobooth Drive folders. The server uses `GOOGLE_DRIVE_API_KEY` and forwards byte-range requests so viewers can seek without downloading the whole file first. Use MP4 with H.264 video and AAC audio for the broadest browser support; the player offers an Open in Google Drive fallback for unsupported originals.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

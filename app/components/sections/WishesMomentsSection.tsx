@@ -10,6 +10,7 @@ import { MotionWeddingImage } from '../WeddingImage';
 import { WeddingAlbum } from '../WeddingAlbum';
 import { AlbumThumbnail } from '../AlbumThumbnail';
 import { GalleryImage } from '../GalleryImage';
+import { GalleryVideo, getDriveVideoId } from '../GalleryVideo';
 import { GalleryComments } from '../GalleryComments';
 import { FilmPreview } from '../FilmPreview';
 import type { GuestEntry } from '../../types/wedding';
@@ -57,18 +58,6 @@ const PHOTO_COLLECTIONS: { id: PhotoCollection; label: string }[] = [
   { id: 'prewedding', label: 'Prewedding' },
   { id: 'photobooth', label: 'Photobooth' },
 ];
-
-function getEmbedUrl(url: string): string | null {
-  const ytMatch = url.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
-  );
-  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
-
-  const driveMatch = url.match(/drive\.google\.com\/file\/d\/([^/?]+)/);
-  if (driveMatch) return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
-
-  return null;
-}
 
 function GalleryPhotoViewer({ item, onClose, onDownload, downloading, onPrevious, onNext, position }: {
   item: GalleryMediaItem;
@@ -142,12 +131,11 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
   const [playerFullscreen, setPlayerFullscreen] = useState(false);
   const titleId = useId();
   const title = item.title || 'Wedding Film';
-  const embedUrl = getEmbedUrl(item.src);
-  const driveFileId = item.src.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)(?:\/|$)/)?.[1];
+  const driveFileId = getDriveVideoId(item.src);
   const driveViewUrl = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
   const downloadUrl = driveFileId
     ? `https://drive.google.com/uc?export=download&id=${driveFileId}`
-    : embedUrl ? null : item.src;
+    : item.src.startsWith('/') ? item.src : null;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -280,24 +268,7 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
         </header>
 
         <div ref={playerRef} className={`${expanded ? 'absolute inset-0 z-10' : 'relative min-h-0 flex-1'} bg-black`}>
-          {embedUrl ? (
-            <iframe
-              src={embedUrl}
-              title={title}
-              className="absolute inset-0 block h-full w-full border-0"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-            />
-          ) : (
-            <video
-              src={item.src}
-              poster={item.thumbnail}
-              controls
-              autoPlay
-              playsInline
-              className="absolute inset-0 block h-full w-full object-contain"
-            />
-          )}
+          <GalleryVideo key={item.id} item={item} customFullscreen={isPhone} className="absolute inset-0 block h-full w-full border-0 object-contain" />
           {(expanded || playerFullscreen) && (
             <div className="pointer-events-none absolute top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] z-10 flex items-center gap-2">
               <button type="button" autoFocus onClick={() => void exitFullscreen()} aria-label="Exit fullscreen" className="pointer-events-auto grid size-11 place-items-center rounded-full bg-black/75 text-white focus-visible:outline-2">
@@ -722,18 +693,10 @@ export function WishesMomentsSection({
                                   }
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                                 />
-                              ) : preview || getEmbedUrl(item.src) ? (
+                              ) : (
                                 <div className="grid h-full w-full place-items-center bg-linear-to-br from-[#594A3F] to-[#211C18]">
                                   <Film size={38} strokeWidth={1} className="-translate-y-7 text-white/35" aria-hidden="true" />
                                 </div>
-                              ) : (
-                                <video
-                                  src={item.src}
-                                  muted
-                                  playsInline
-                                  preload="metadata"
-                                  className="w-full h-full object-cover"
-                                />
                               )}
 
                               {preview && <FilmPreview src={preview} />}

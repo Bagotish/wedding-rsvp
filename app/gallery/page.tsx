@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Camera, Film, Image as ImageIcon, Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { GalleryVideo } from '../components/GalleryVideo';
 import {
   POST_WEDDING_MEDIA,
   isGalleryVideo,
@@ -21,15 +22,6 @@ const TABS: { id: FilterTab; label: string }[] = [
   { id: 'prewedding', label: 'Prewedding' },
   { id: 'video', label: 'Video' },
 ];
-
-function getEmbedUrl(url: string): string | null {
-  const match = url.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
-  );
-  if (match) return `https://www.youtube.com/embed/${match[1]}`;
-  const driveMatch = url.match(/drive\.google\.com\/file\/d\/([^/?]+)/);
-  return driveMatch ? `https://drive.google.com/file/d/${driveMatch[1]}/preview` : null;
-}
 
 export default function GalleryPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
@@ -86,6 +78,7 @@ export default function GalleryPage() {
   useEffect(() => {
     if (selectedIndex === null) return;
     const onKey = (e: KeyboardEvent) => {
+      if (document.fullscreenElement || (e.target instanceof HTMLVideoElement && e.key !== 'Escape')) return;
       if (e.key === 'Escape') setSelectedIndex(null);
       if (e.key === 'ArrowLeft') handlePrev();
       if (e.key === 'ArrowRight') handleNext();
@@ -242,14 +235,6 @@ export default function GalleryPage() {
                         alt={item.title || 'Wedding video'}
                         className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                       />
-                    ) : !getEmbedUrl(item.src) ? (
-                      <video
-                        src={item.src}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
                     ) : null}
                     <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors duration-500 flex items-center justify-center">
                       <div className="w-11 h-11 rounded-full bg-white/90 text-[#4A443F] flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
@@ -339,23 +324,7 @@ export default function GalleryPage() {
 
               <div className="relative rounded-2xl overflow-hidden bg-black/5 flex items-center justify-center max-h-[75vh]">
                 {isGalleryVideo(selectedItem) ? (
-                  getEmbedUrl(selectedItem.src) ? (
-                    <iframe
-                      src={getEmbedUrl(selectedItem.src)!}
-                      title={selectedItem.title || 'Wedding film'}
-                      className="w-full aspect-video"
-                      allow="autoplay; encrypted-media; picture-in-picture"
-                      allowFullScreen
-                    />
-                  ) : (
-                    <video
-                      src={selectedItem.src}
-                      controls
-                      autoPlay
-                      playsInline
-                      className="w-full max-h-[70vh] rounded-2xl"
-                    />
-                  )
+                  <GalleryVideo key={selectedItem.id} item={selectedItem} className="aspect-video max-h-[70vh] w-full bg-black object-contain" />
                 ) : (
                   <img
                     src={selectedItem.src}

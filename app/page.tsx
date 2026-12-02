@@ -21,7 +21,7 @@ import { CalendarLocationSection } from './components/sections/CalendarLocationS
 import { RsvpSection } from './components/sections/RsvpSection';
 import { ContactSection } from './components/sections/ContactSection';
 import { WishesMomentsSection, type RollsSubTab } from './components/sections/WishesMomentsSection';
-import type { GalleryMediaItem } from './data/postWeddingGallery';
+import { isGalleryVideo, type GalleryMediaItem } from './data/postWeddingGallery';
 
 const THANK_YOU_MESSAGES = [
   'Tika tirai disingkap, kehadiran anda menjadi saksi cinta ini. Terima kasih kerana sudi menjadi sebahagian daripada kanvas memori Kami.',
@@ -618,7 +618,7 @@ export default function WeddingApp() {
         onCloseImage={() => setSelectedImage(null)}
       />
 
-      <JooxPlayer ref={jooxRef} shouldPlay={!isCoverOpen} />
+      <JooxPlayer ref={jooxRef} shouldPlay={!isCoverOpen} suspended={!!selectedGalleryMedia && isGalleryVideo(selectedGalleryMedia)} />
       <Snackbar isVisible={snackbar.show} message={snackbar.message} type={snackbar.type} />
       <Preloader isPreloading={isPreloading} />
     </div>

@@ -7,6 +7,7 @@ import { Play, Pause } from 'lucide-react';
 // WAJIB ADA: Takrifkan jenis props
 interface JooxPlayerProps {
   shouldPlay: boolean;
+  suspended?: boolean;
 }
 
 export interface JooxPlayerHandle {
@@ -14,14 +15,14 @@ export interface JooxPlayerHandle {
   pauseAudio: () => void;
 }
 
-const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay }, ref) => {
+const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, suspended }, ref) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const playAudio = async () => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || suspended) return;
 
     try {
       audio.volume = 1;
@@ -56,6 +57,10 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay }
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    if (suspended) {
+      audio.pause();
+      return;
+    }
 
     const fadeStep = 0.05;
     const fadeInterval = 50;
@@ -101,7 +106,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay }
         window.clearInterval(fadeTimer);
       }
     };
-  }, [isPlaying]);
+  }, [isPlaying, suspended]);
   return (
     <div className="fixed top-8 left-8 z-[100] flex items-center h-[44px]">
       <audio ref={audioRef} src="/song.mp3" loop preload="auto" playsInline />
