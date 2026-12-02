@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useId, useRef, type RefObject } from 'react';
+import { useState, useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -304,6 +304,7 @@ export function WishesMomentsSection({
   const [galleryCategory, setGalleryCategory] = useState<PhotoCollection | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const sessionCards = useRef(new Map<string, HTMLButtonElement>());
+  const returningToSessionCard = useRef<string | null>(null);
   const [albumScrolling, setAlbumScrolling] = useState(false);
   const memoriesSection = useRef<HTMLElement>(null);
   const [albumOpen, setAlbumOpen] = useState(false);
@@ -383,11 +384,19 @@ export function WishesMomentsSection({
   const nextPhoto = photoIndex >= 0 ? collectionPhotos[photoIndex + 1] : undefined;
   const collectionTitle = activeSession?.name ?? PHOTO_COLLECTIONS.find(({ id }) => id === galleryCategory)?.label;
 
-  function scrollToCollectionStart() {
-    window.requestAnimationFrame(() => {
+  useLayoutEffect(() => {
+    if (subTabRolls !== 'gallery') return;
+
+    const cardId = returningToSessionCard.current;
+    returningToSessionCard.current = null;
+    const card = cardId === null ? undefined : sessionCards.current.get(cardId);
+    if (card) {
+      card.scrollIntoView({ block: 'center', behavior: 'instant' });
+      card.focus({ preventScroll: true });
+    } else {
       memoriesSection.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    });
-  }
+    }
+  }, [galleryCategory, sessionId, subTabRolls]);
 
   function changeCollection(category: PhotoCollection | null) {
     setAlbumScrolling(false);
@@ -399,16 +408,11 @@ export function WishesMomentsSection({
 
   function returnToGallery() {
     if (sessionId !== null) {
+      returningToSessionCard.current = sessionId;
       changeCollection('photobooth');
-      window.requestAnimationFrame(() => {
-        const card = sessionCards.current.get(sessionId);
-        card?.scrollIntoView({ block: 'center', behavior: 'instant' });
-        card?.focus({ preventScroll: true });
-      });
       return;
     }
     changeCollection(null);
-    scrollToCollectionStart();
   }
 
   async function savePhotos(items: GalleryMediaItem[]) {
@@ -648,7 +652,7 @@ export function WishesMomentsSection({
                         const videoCount = session.items.filter(isGalleryVideo).length;
                         const photoCount = session.items.length - videoCount;
                         return (
-                          <button key={id} type="button" ref={(element) => { if (element) sessionCards.current.set(id, element); else sessionCards.current.delete(id); }} onClick={() => { setSessionId(id); scrollToCollectionStart(); }} className="group relative isolate aspect-[4/5] overflow-hidden rounded-2xl bg-[#4A443F] text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#756453]">
+                          <button key={id} type="button" ref={(element) => { if (element) sessionCards.current.set(id, element); else sessionCards.current.delete(id); }} onClick={() => setSessionId(id)} className="group relative isolate aspect-[4/5] overflow-hidden rounded-2xl bg-[#4A443F] text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#756453]">
                             {cover && <GalleryImage src={cover.thumbnail || cover.src} fallbackSrc={isGalleryVideo(cover) ? undefined : cover.src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
                             <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/60 to-transparent px-3 pb-3 pt-9">
                               <span>

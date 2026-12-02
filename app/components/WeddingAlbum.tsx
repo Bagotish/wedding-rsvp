@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type TouchEvent } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
 import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
@@ -13,7 +13,7 @@ export function WeddingAlbum({ pages, onClose, title = 'Wedding Album' }: { page
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const titleId = useId();
   const reduceMotion = useReducedMotion();
-  const [reader, setReader] = useState({ index: 0, direction: 1 });
+  const [reader, setReader] = useState<{ index: number; from: number | null }>({ index: 0, from: null });
   const [showDownloads, setShowDownloads] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
@@ -21,6 +21,11 @@ export function WeddingAlbum({ pages, onClose, title = 'Wedding Album' }: { page
   const page = pages[reader.index];
   const isBackCover = /^backcover$/i.test(page?.title ?? '');
   const pageLabel = reader.index === 0 ? 'Cover' : isBackCover ? 'Back cover' : `Page ${reader.index} / ${pages.length - 1}`;
+  const forward = reader.from !== null && reader.index > reader.from;
+  const turningPage = reader.from === null ? undefined : forward ? pages[reader.from] : page;
+  const stillPage = reader.from !== null && !forward ? pages[reader.from] : page;
+  const previousSrc = pages[reader.index - 1]?.src;
+  const nextSrc = pages[reader.index + 1]?.src;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -28,10 +33,17 @@ export function WeddingAlbum({ pages, onClose, title = 'Wedding Album' }: { page
     return () => dialog?.close();
   }, []);
 
+  useEffect(() => {
+    for (const src of [previousSrc, nextSrc]) {
+      if (src) new window.Image().src = src;
+    }
+  }, [previousSrc, nextSrc]);
+
   function turn(direction: number) {
     setReader((current) => {
+      if (current.from !== null || !pages.length) return current;
       const index = Math.min(pages.length - 1, Math.max(0, current.index + direction));
-      return index === current.index ? current : { index, direction };
+      return index === current.index ? current : { index, from: reduceMotion ? null : current.index };
     });
   }
 
@@ -95,30 +107,37 @@ export function WeddingAlbum({ pages, onClose, title = 'Wedding Album' }: { page
         </header>
 
         <div
-          className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center overflow-hidden [perspective:1400px]"
+          className="relative min-h-0 flex-1 touch-pan-y overflow-hidden [container-type:size]"
           onTouchStart={(event) => { const finger = event.touches[0]; touchStart.current = event.touches.length === 1 ? { x: finger.clientX, y: finger.clientY } : null; }}
           onTouchEnd={finishSwipe}
           onTouchCancel={() => { touchStart.current = null; }}
         >
-          <AnimatePresence initial={false} custom={reader.direction}>
-            {page && (
-              <motion.div
-                key={page.id}
-                variants={{
-                  enter: (direction: number) => ({ opacity: 0, rotateY: reduceMotion ? 0 : direction * 35 }),
-                  open: { opacity: 1, rotateY: 0 },
-                  leave: (direction: number) => ({ opacity: 0, rotateY: reduceMotion ? 0 : direction * -28 }),
-                }}
-                initial="enter"
-                animate="open"
-                exit="leave"
-                transition={{ duration: reduceMotion ? 0 : 0.3 }}
-                className="absolute inset-0 select-none"
-              >
-                <GalleryImage src={page.src} alt={`${title}: ${pageLabel}`} className="block h-full w-full object-contain" />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {[stillPage, turningPage].map((artwork, layer) => {
+            if (!artwork) return null;
+            const flipping = layer === 1;
+            return (
+              <div key={artwork.id} className="pointer-events-none absolute inset-0 grid place-items-center select-none [perspective:1200px]" aria-hidden={artwork.id !== page?.id}>
+                <motion.div
+                  initial={flipping && !forward ? { rotateY: -92 } : false}
+                  animate={{ rotateY: flipping && forward ? -92 : 0 }}
+                  transition={{ duration: flipping && !reduceMotion ? 0.58 : 0, ease: [0.42, 0, 0.28, 1] }}
+                  onAnimationComplete={flipping ? () => setReader((current) => ({ ...current, from: null })) : undefined}
+                  className="relative min-h-10 min-w-10 origin-left bg-[#24211e] [backface-visibility:hidden]"
+                >
+                  <GalleryImage src={artwork.src} alt={artwork.id === page?.id ? `${title}: ${pageLabel}` : ''} className="block h-auto max-h-[100cqh] w-auto max-w-[100cqw] object-contain" />
+                  {turningPage && (
+                    <motion.span
+                      aria-hidden="true"
+                      initial={{ opacity: flipping ? (forward ? 0 : 0.55) : (forward ? 0.45 : 0) }}
+                      animate={{ opacity: flipping ? (forward ? 0.65 : 0) : (forward ? 0 : 0.45) }}
+                      transition={{ duration: 0.58 }}
+                      className="absolute inset-0 bg-linear-to-r from-black/75 via-black/30 to-transparent"
+                    />
+                  )}
+                </motion.div>
+              </div>
+            );
+          })}
         </div>
 
         <footer className="mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4">

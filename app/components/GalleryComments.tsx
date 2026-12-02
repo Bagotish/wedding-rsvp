@@ -4,12 +4,15 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { MessageCircle, Send, X } from 'lucide-react';
 
 type Comment = { id: string; name: string; message: string; created_at: string };
+const COMMENT_PREVIEW_INTERVAL = 4_000;
 
 export function GalleryComments({ mediaId }: { mediaId: string }) {
   const sheet = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
   const titleId = useId();
   const [comments, setComments] = useState<Comment[]>([]);
+  const [previewIndex, setPreviewIndex] = useState(0);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,12 +30,22 @@ export function GalleryComments({ mediaId }: { mediaId: string }) {
         const response = await fetch(`/api/gallery-comments?media_id=${encodeURIComponent(mediaId)}`, { signal });
         if (!response.ok) throw new Error('Comments unavailable');
         setComments(await response.json());
+        setPreviewIndex(0);
         setLoadState('ready');
       } catch {
         if (!signal.aborted) setLoadState('error');
       }
     }
   }, [mediaId]);
+
+  const commentCount = comments.length;
+  useEffect(() => {
+    if (commentCount < 2 || sheetOpen) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setPreviewIndex((index) => (index + 1) % commentCount);
+    }, COMMENT_PREVIEW_INTERVAL);
+    return () => window.clearInterval(timer);
+  }, [commentCount, mediaId, sheetOpen]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -44,20 +57,21 @@ export function GalleryComments({ mediaId }: { mediaId: string }) {
       if (!response.ok) throw new Error('Comment not sent');
       const comment: Comment = await response.json();
       setComments((current) => [comment, ...current].slice(0, 100));
+      setPreviewIndex(0);
       setMessage('');
     } catch {
       setSendError(true);
     } finally { setBusy(false); }
   }
 
-  const latest = comments[0];
+  const preview = comments[previewIndex] ?? comments[0];
   return (
     <div className="shrink-0 bg-[#141414] px-3 pb-[env(safe-area-inset-bottom)] text-white">
-      <button type="button" aria-haspopup="dialog" onClick={() => sheet.current?.showModal()} className="mx-auto flex min-h-11 w-full max-w-lg items-center gap-3 px-2 text-left text-sm focus-visible:outline-2">
+      <button type="button" aria-haspopup="dialog" aria-label={commentCount ? `Open comments (${commentCount})` : 'Add a comment'} onClick={() => { if (sheet.current) { sheet.current.showModal(); setSheetOpen(true); } }} className="mx-auto flex min-h-11 w-full max-w-lg items-center gap-3 px-2 text-left text-sm focus-visible:outline-2">
         <MessageCircle size={20} className="shrink-0" aria-hidden="true" />
-        <span className="truncate text-white/80">{latest ? <><strong className="mr-2 text-white">{latest.name}</strong>{latest.message}</> : 'Add a comment…'}</span>
+        <span className="truncate text-white/80">{preview ? <><strong className="mr-2 text-white">{preview.name}</strong>{preview.message}</> : 'Add a comment…'}</span>
       </button>
-      <dialog ref={sheet} aria-labelledby={titleId} onKeyDown={(event) => event.stopPropagation()} className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[min(72dvh,36rem)] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-[#262626]/95 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-white backdrop-blur-xl backdrop:bg-black/45" onClick={(event) => { event.stopPropagation(); if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) sheet.current?.close(); } }}>
+      <dialog ref={sheet} aria-labelledby={titleId} onClose={() => setSheetOpen(false)} onKeyDown={(event) => event.stopPropagation()} className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[min(72dvh,36rem)] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-[#262626]/95 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-white backdrop-blur-xl backdrop:bg-black/45" onClick={(event) => { event.stopPropagation(); if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) sheet.current?.close(); } }}>
         <div aria-hidden="true" className="mx-auto h-1 w-8 rounded-full bg-white/35" />
         <div className="flex items-center justify-between border-b border-white/10 pb-1">
           <h2 id={titleId} className="text-sm font-semibold">Comments</h2>
