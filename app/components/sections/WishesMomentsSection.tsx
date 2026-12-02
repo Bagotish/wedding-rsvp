@@ -4,7 +4,7 @@ import { useState, useEffect, useId, useRef, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, Film, Play, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Play, X } from 'lucide-react';
 import { downloadPhoto, downloadPhotoZip } from '../../lib/photoDownloads';
 import { MotionWeddingImage } from '../WeddingImage';
 import { WeddingAlbum } from '../WeddingAlbum';
@@ -140,6 +140,7 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
   const title = item.title || 'Wedding Film';
   const embedUrl = getEmbedUrl(item.src);
   const driveFileId = item.src.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)(?:\/|$)/)?.[1];
+  const driveViewUrl = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
   const downloadUrl = driveFileId
     ? `https://drive.google.com/uc?export=download&id=${driveFileId}`
     : embedUrl ? null : item.src;
@@ -167,16 +168,28 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
         transition={{ duration: 0.22 }}
         className="flex h-full min-h-0 flex-col pt-[max(0.5rem,env(safe-area-inset-top))]"
       >
-        <header className="grid shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 border-b border-white/10 px-4 pb-2">
+        <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2 pb-2 sm:gap-3 sm:px-4">
           <button
             type="button"
             onClick={onClose}
             aria-label="Close video"
-            className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2"
+            className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2"
           >
             <X size={22} aria-hidden="true" />
           </button>
-          <h2 id={titleId} className="truncate text-center text-sm font-medium">{title}</h2>
+          <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-medium sm:text-base">{title}</h2>
+          {driveViewUrl && (
+            <a
+              href={driveViewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open in Google Drive (new tab)"
+              title="Open in Google Drive"
+              className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2"
+            >
+              <ExternalLink size={20} aria-hidden="true" />
+            </a>
+          )}
           {item.category === 'video' && downloadUrl && (
             <a
               href={downloadUrl}
@@ -184,34 +197,32 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
               rel={driveFileId ? 'noopener noreferrer' : undefined}
               download={driveFileId ? undefined : true}
               aria-label="Download video"
-              className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2"
+              className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2"
             >
               <Download size={20} aria-hidden="true" />
             </a>
           )}
         </header>
 
-        <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
-          <div className="relative aspect-video w-[min(100%,calc(100cqh*16/9),72rem)] bg-black">
-            {embedUrl ? (
-              <iframe
-                src={embedUrl}
-                title={title}
-                className="absolute inset-0 block h-full w-full border-0"
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                allowFullScreen
-              />
-            ) : (
-              <video
-                src={item.src}
-                poster={item.thumbnail}
-                controls
-                autoPlay
-                playsInline
-                className="absolute inset-0 block h-full w-full object-contain"
-              />
-            )}
-          </div>
+        <div className="relative min-h-0 flex-1 bg-black">
+          {embedUrl ? (
+            <iframe
+              src={embedUrl}
+              title={title}
+              className="absolute inset-0 block h-full w-full border-0"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+            />
+          ) : (
+            <video
+              src={item.src}
+              poster={item.thumbnail}
+              controls
+              autoPlay
+              playsInline
+              className="absolute inset-0 block h-full w-full object-contain"
+            />
+          )}
         </div>
         {item.caption && <p className="shrink-0 px-4 py-2 text-center text-sm text-white/65">{item.caption}</p>}
         <GalleryComments key={item.id} mediaId={item.id} />
