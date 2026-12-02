@@ -20,6 +20,10 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Gallery comments
+
+Run `supabase/migrations/20261202000000_gallery_comments.sql` once in the linked Supabase project's SQL Editor before enabling gallery comments in production. The app uses the existing Supabase URL and anon key. Guests can read and post public comments without signing in; the public roles cannot edit or delete them. If needed, remove unwanted comments from `gallery_comments` in the Supabase Table Editor.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

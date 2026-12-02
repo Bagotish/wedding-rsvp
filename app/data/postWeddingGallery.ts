@@ -1,8 +1,10 @@
-export type GalleryCategory = 'photobooth' | 'nikah' | 'sanding' | 'prewedding' | 'video' | 'album';
+export type GalleryCategory = 'photobooth' | 'nikah' | 'sanding' | 'prewedding' | 'video' | 'album' | 'photobooth-album';
 
 export interface GalleryMediaItem {
   id: string;
   category: GalleryCategory;
+  mediaType?: 'image' | 'video';
+  session?: { id: string; name: string };
   title?: string;
   /** Local path (e.g. '/gallery/photobooth/01.jpg') or external URL (Cloudinary, Google Drive, YouTube, etc.) */
   src: string;
@@ -10,6 +12,10 @@ export interface GalleryMediaItem {
   thumbnail?: string;
   /** Optional date or note */
   caption?: string;
+}
+
+export function isGalleryVideo(item: GalleryMediaItem): boolean {
+  return item.category === 'video' || item.mediaType === 'video';
 }
 
 /**

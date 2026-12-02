@@ -6,11 +6,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Camera, Film, Image as ImageIcon, Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   POST_WEDDING_MEDIA,
+  isGalleryVideo,
   type GalleryCategory,
   type GalleryMediaItem,
 } from '../data/postWeddingGallery';
 
-type FilterTab = 'all' | Exclude<GalleryCategory, 'album'>;
+type FilterTab = 'all' | Exclude<GalleryCategory, 'album' | 'photobooth-album'>;
 
 const TABS: { id: FilterTab; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -48,7 +49,7 @@ export default function GalleryPage() {
       });
   }, []);
 
-  const allItems = useMemo(() => [...POST_WEDDING_MEDIA, ...driveItems].filter(({ category }) => category !== 'album'), [driveItems]);
+  const allItems = useMemo(() => [...POST_WEDDING_MEDIA, ...driveItems].filter(({ category }) => category !== 'album' && category !== 'photobooth-album'), [driveItems]);
 
   const filteredItems = useMemo(() => {
     if (activeTab === 'all') return allItems;
@@ -233,7 +234,7 @@ export default function GalleryPage() {
                     : ''
                 }`}
               >
-                {item.category === 'video' ? (
+                {isGalleryVideo(item) ? (
                   <>
                     {item.thumbnail ? (
                       <img
@@ -337,7 +338,7 @@ export default function GalleryPage() {
               </div>
 
               <div className="relative rounded-2xl overflow-hidden bg-black/5 flex items-center justify-center max-h-[75vh]">
-                {selectedItem.category === 'video' ? (
+                {isGalleryVideo(selectedItem) ? (
                   getEmbedUrl(selectedItem.src) ? (
                     <iframe
                       src={getEmbedUrl(selectedItem.src)!}

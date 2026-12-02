@@ -2,17 +2,25 @@
 
 import { useEffect, useId, useRef, useState, type TouchEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
+import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
+import { GalleryImage } from './GalleryImage';
+import { GalleryComments } from './GalleryComments';
 
-export function WeddingAlbum({ pages, onClose }: { pages: GalleryMediaItem[]; onClose: () => void }) {
+export function WeddingAlbum({ pages, onClose, title = 'Wedding Album' }: { pages: GalleryMediaItem[]; onClose: () => void; title?: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const titleId = useId();
   const reduceMotion = useReducedMotion();
   const [reader, setReader] = useState({ index: 0, direction: 1 });
+  const [showDownloads, setShowDownloads] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadStatus, setDownloadStatus] = useState('');
+  const downloadMenuId = useId();
   const page = pages[reader.index];
-  const pageLabel = reader.index === 0 ? 'Cover' : `Page ${reader.index} / ${pages.length - 1}`;
+  const isBackCover = /^backcover$/i.test(page?.title ?? '');
+  const pageLabel = reader.index === 0 ? 'Cover' : isBackCover ? 'Back cover' : `Page ${reader.index} / ${pages.length - 1}`;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -25,6 +33,26 @@ export function WeddingAlbum({ pages, onClose }: { pages: GalleryMediaItem[]; on
       const index = Math.min(pages.length - 1, Math.max(0, current.index + direction));
       return index === current.index ? current : { index, direction };
     });
+  }
+
+  async function saveAlbum(entireAlbum: boolean) {
+    if (!page || downloading) return;
+    setDownloading(true);
+    setDownloadStatus(entireAlbum ? `Preparing ZIP (0/${pages.length})…` : 'Downloading page…');
+    try {
+      if (entireAlbum) {
+        const filename = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const failed = await downloadPhotoZip(pages, filename, (done) => setDownloadStatus(`Preparing ZIP (${done}/${pages.length})…`));
+        setDownloadStatus(failed ? `${failed} pages couldn’t be downloaded. The remaining pages are in the ZIP.` : 'Album download started.');
+      } else {
+        await downloadPhoto(page);
+        setDownloadStatus('Page download started.');
+      }
+    } catch {
+      setDownloadStatus('Download failed. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
   }
 
   function finishSwipe(event: TouchEvent<HTMLDivElement>) {
@@ -40,24 +68,30 @@ export function WeddingAlbum({ pages, onClose }: { pages: GalleryMediaItem[]; on
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onCancel={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}
       onKeyDown={(event) => {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault();
           turn(event.key === 'ArrowLeft' ? -1 : 1);
         }
       }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-[#181411] p-0 text-[#F8F1E7] backdrop:bg-[#181411]"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-[#141414] p-0 text-white backdrop:bg-[#141414]"
     >
-      <div className="mx-auto flex h-full w-full max-w-6xl flex-col px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8">
-        <header className="flex shrink-0 items-center justify-between gap-4 pb-3">
-          <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-[#D8BD98]">Aimi &amp; Zulhilmi</p>
-            <h2 id={titleId} className="font-serif text-xl sm:text-2xl">Wedding Album</h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close album" className="grid size-11 shrink-0 place-items-center rounded-full border border-white/20 hover:bg-white/10 focus-visible:outline-2">
-            <X size={18} aria-hidden="true" />
+      <div className="flex h-full flex-col pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 px-4 pb-2">
+          <button type="button" onClick={onClose} aria-label="Close album" className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
+            <X size={22} aria-hidden="true" />
           </button>
+          <h2 id={titleId} className="text-sm font-medium">{title}</h2>
+          <div className="relative z-20 justify-self-end">
+            <button type="button" aria-label="Album download options" aria-expanded={showDownloads} aria-controls={showDownloads ? downloadMenuId : undefined} onClick={() => setShowDownloads((open) => !open)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
+              <Download size={20} aria-hidden="true" />
+            </button>
+            {showDownloads && <div id={downloadMenuId} className="absolute right-0 top-full mt-1 w-48 rounded-lg border border-white/15 bg-[#252525] p-1 text-sm shadow-lg">
+              <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(false)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download page</button>
+              <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(true)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download album (ZIP)</button>
+            </div>}
+          </div>
         </header>
 
         <div
@@ -68,11 +102,8 @@ export function WeddingAlbum({ pages, onClose }: { pages: GalleryMediaItem[]; on
         >
           <AnimatePresence initial={false} custom={reader.direction}>
             {page && (
-              <motion.img
+              <motion.div
                 key={page.id}
-                src={page.src}
-                alt={reader.index === 0 ? 'Wedding album cover' : `Wedding album page ${reader.index}`}
-                draggable={false}
                 variants={{
                   enter: (direction: number) => ({ opacity: 0, rotateY: reduceMotion ? 0 : direction * 35 }),
                   open: { opacity: 1, rotateY: 0 },
@@ -82,21 +113,25 @@ export function WeddingAlbum({ pages, onClose }: { pages: GalleryMediaItem[]; on
                 animate="open"
                 exit="leave"
                 transition={{ duration: reduceMotion ? 0 : 0.3 }}
-                className="absolute inset-0 m-auto block h-full w-full select-none object-contain"
-              />
+                className="absolute inset-0 select-none"
+              >
+                <GalleryImage src={page.src} alt={`${title}: ${pageLabel}`} className="block h-full w-full object-contain" />
+              </motion.div>
             )}
           </AnimatePresence>
         </div>
 
-        <footer className="flex shrink-0 items-center justify-center gap-4 pt-3">
-          <button type="button" aria-label="Previous page" disabled={reader.index === 0} onClick={() => turn(-1)} className="grid size-11 place-items-center rounded-full border border-white/20 hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
+        <footer className="mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4">
+          <button type="button" aria-label="Previous page" disabled={reader.index === 0} onClick={() => turn(-1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
-          <span aria-live="polite" className="min-w-24 text-center text-xs font-semibold tabular-nums text-[#E3D3BF]">{pageLabel}</span>
-          <button type="button" aria-label="Next page" disabled={reader.index >= pages.length - 1} onClick={() => turn(1)} className="grid size-11 place-items-center rounded-full border border-white/20 hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
+          <span aria-live="polite" className="min-w-24 text-center text-xs tabular-nums text-white/70">{pageLabel}</span>
+          <button type="button" aria-label="Next page" disabled={reader.index >= pages.length - 1} onClick={() => turn(1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         </footer>
+        {downloadStatus && <p role="status" className="px-4 pb-2 text-center text-xs text-white/75">{downloadStatus}</p>}
+        {page && <GalleryComments key={page.id} mediaId={page.id} />}
       </div>
     </dialog>
   );

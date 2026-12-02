@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Images } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
+import { GalleryImageLoader } from './GalleryImage';
 
 export function AlbumThumbnail({ photos, interval = 4200 }: { photos: GalleryMediaItem[]; interval?: number }) {
   const root = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
   const [visible, setVisible] = useState(false);
   const [index, setIndex] = useState(0);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [broken, setBroken] = useState<Record<string, boolean>>({});
   const sampleCount = Math.min(5, photos.length);
   const slides = Array.from({ length: sampleCount }, (_, i) =>
@@ -44,6 +46,7 @@ export function AlbumThumbnail({ photos, interval = 4200 }: { photos: GalleryMed
 
   return (
     <span ref={root} aria-hidden="true" className="pointer-events-none absolute inset-0 isolate block overflow-hidden">
+      {current && !hasLoaded && <GalleryImageLoader />}
       <AnimatePresence initial={false}>
         {current && (
           <motion.img
@@ -51,6 +54,7 @@ export function AlbumThumbnail({ photos, interval = 4200 }: { photos: GalleryMed
             src={current.thumbnail || current.src}
             alt=""
             loading={index === 0 ? 'lazy' : 'eager'}
+            onLoad={() => setHasLoaded(true)}
             onError={() => setBroken((value) => ({ ...value, [current.id]: true }))}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
