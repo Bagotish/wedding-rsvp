@@ -589,9 +589,11 @@ export function WishesMomentsSection({
                 >
                   {liveData.length > 0 ? (
                     liveData.map((item) => (
-                      <motion.div
+                      <button
                         key={item.id}
-                        className="relative aspect-square bg-[#F3EFE9] overflow-hidden cursor-pointer group"
+                        type="button"
+                        aria-label={`Open moment from ${item.name}`}
+                        className="group relative aspect-square min-w-0 overflow-hidden bg-[#F3EFE9] text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#756453]"
                         onClick={() => onSelectMoment(item)}
                       >
                         {item.image_url ? (
@@ -603,11 +605,13 @@ export function WishesMomentsSection({
                             className="object-cover group-hover:scale-110 transition-transform duration-700"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-[#E5E1DA]">
-                            <span className="text-[8px] text-[#A39584]">No Image</span>
+                          <div className="flex h-full flex-col justify-center gap-1.5 bg-[#F3EFE9] p-2.5 text-[#4A443F] transition-colors group-hover:bg-[#EDE5DA] sm:p-4">
+                            <span aria-hidden="true" className="font-serif text-lg leading-none text-[#8B7864]">“</span>
+                            <p className="line-clamp-3 wrap-break-word font-serif text-xs leading-snug sm:text-sm">{item.message?.trim() || 'A shared moment'}</p>
+                            <span className="truncate text-[10px] font-semibold text-[#756453]">{item.name}</span>
                           </div>
                         )}
-                      </motion.div>
+                      </button>
                     ))
                   ) : (
                     <div className="col-span-3 py-20 text-center text-[9px] text-[#A39584] uppercase tracking-widest opacity-50 italic">
