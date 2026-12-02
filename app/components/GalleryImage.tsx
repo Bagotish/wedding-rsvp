@@ -11,12 +11,13 @@ export function GalleryImageLoader() {
   );
 }
 
-export function GalleryImage({ src, alt, className, loading, fallbackSrc }: {
+export function GalleryImage({ src, alt, className, loading, fallbackSrc, showError = true }: {
   src: string;
   alt: string;
   className: string;
   loading?: 'lazy' | 'eager';
   fallbackSrc?: string;
+  showError?: boolean;
 }) {
   const [loaded, setLoaded] = useState<string>();
   const [failed, setFailed] = useState<Record<string, boolean>>({});
@@ -27,7 +28,7 @@ export function GalleryImage({ src, alt, className, loading, fallbackSrc }: {
   return (
     <>
       {!ready && !error && <GalleryImageLoader />}
-      {error && <span className="pointer-events-none absolute inset-0 grid place-items-center px-2 text-center text-xs">Gambar tak dapat dimuatkan.</span>}
+      {error && showError && <span className="pointer-events-none absolute inset-0 grid place-items-center px-2 text-center text-xs">Gambar tak dapat dimuatkan.</span>}
       <img
         key={url}
         src={url}

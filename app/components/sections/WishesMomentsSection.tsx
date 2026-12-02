@@ -40,6 +40,12 @@ interface WishesMomentsSectionProps {
 
 type PhotoCollection = Exclude<GalleryCategory, 'video' | 'album' | 'photobooth-album'>;
 
+function getPhotoboothPhotoPreview(photo: GalleryMediaItem) {
+  return /^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(photo.src)
+    ? `${photo.src}=s600`
+    : photo.thumbnail || photo.src;
+}
+
 const FILM_PREVIEWS: Partial<Record<string, string>> = {
   'drive-video-1FatYDP816WcmWK5zFyUFgMOHqxQijMSJ': '/gallery/previews/full.mp4?v=1-13',
   'drive-video-1nRNRQBjNwXFIEiAJsLKcziJ4_5zGK6TI': '/gallery/previews/teaser.mp4',
@@ -386,6 +392,8 @@ export function WishesMomentsSection({
     ? activeSession?.items ?? []
     : allGalleryItems.filter((item) => item.category === galleryCategory);
   const collectionPhotos = galleryCategory === null ? [] : galleryItems.filter((item) => !isGalleryVideo(item));
+  const sessionStill = galleryCategory === 'photobooth' ? collectionPhotos[0] : undefined;
+  const sessionPoster = sessionStill ? getPhotoboothPhotoPreview(sessionStill) : undefined;
   const photoIndex = collectionPhotos.findIndex((item) => item.id === selectedGalleryMedia?.id);
   const previousPhoto = photoIndex > 0 ? collectionPhotos[photoIndex - 1] : undefined;
   const nextPhoto = photoIndex >= 0 ? collectionPhotos[photoIndex + 1] : undefined;
@@ -659,12 +667,13 @@ export function WishesMomentsSection({
                   {showSessions && sessions.size > 0 ? (
                     <div className="grid grid-cols-2 gap-3 px-1">
                       {Array.from(sessions, ([id, session]) => {
-                        const cover = session.items.find((item) => !isGalleryVideo(item)) ?? session.items.find((item) => item.thumbnail);
+                         const cover = session.items.find((item) => !isGalleryVideo(item));
+                         const coverSrc = cover ? getPhotoboothPhotoPreview(cover) : session.items.find((item) => item.thumbnail)?.thumbnail;
                         const videoCount = session.items.filter(isGalleryVideo).length;
                         const photoCount = session.items.length - videoCount;
                         return (
                           <button key={id} type="button" ref={(element) => { if (element) sessionCards.current.set(id, element); else sessionCards.current.delete(id); }} onClick={() => setSessionId(id)} className="group relative isolate aspect-[4/5] overflow-hidden rounded-2xl bg-[#4A443F] text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#756453]">
-                            {cover && <GalleryImage src={cover.thumbnail || cover.src} fallbackSrc={isGalleryVideo(cover) ? undefined : cover.src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+                             {coverSrc && <GalleryImage src={coverSrc} fallbackSrc={cover?.src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
                             <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/60 to-transparent px-3 pb-3 pt-9">
                               <span>
                                 <span className="block text-sm font-semibold">{session.name}</span>
@@ -734,7 +743,8 @@ export function WishesMomentsSection({
                     <div className="grid grid-cols-2 gap-3 px-1">
                       {(selecting ? collectionPhotos : galleryItems).map((item, idx) => {
                         const selected = selectedPhotos.has(item.id);
-                        const video = isGalleryVideo(item);
+                         const video = isGalleryVideo(item);
+                         const thumbnail = video ? item.thumbnail || sessionPoster : galleryCategory === 'photobooth' ? getPhotoboothPhotoPreview(item) : item.thumbnail || item.src;
                         return (
                           <div key={item.id} className="relative aspect-[4/5]">
                             <button type="button" aria-pressed={selecting ? selected : undefined} aria-label={video ? `Play ${item.title || 'video'}` : `${selecting ? 'Select' : 'Open'} photo ${idx + 1}`} disabled={selecting && !!downloadStatus} onClick={() => {
@@ -746,7 +756,7 @@ export function WishesMomentsSection({
                                 return next;
                               });
                             }} className={`group h-full w-full overflow-hidden rounded-[24px] border bg-[#F3EFE9] ${selected ? 'border-[#756453] ring-2 ring-[#756453]' : 'border-white'}`}>
-                              {(!video || item.thumbnail) && <GalleryImage src={item.thumbnail || item.src} fallbackSrc={video ? undefined : item.src} alt="" loading="lazy" className="h-full w-full object-cover group-hover:scale-105" />}
+                               {thumbnail && <GalleryImage src={thumbnail} fallbackSrc={video ? sessionPoster : item.src} showError={!video} alt="" loading="lazy" className="h-full w-full object-cover group-hover:scale-105" />}
                               {video && <span className="pointer-events-none absolute bottom-3 left-3 z-20 grid size-10 place-items-center rounded-full bg-black/75 text-white"><Play size={16} fill="currentColor" aria-hidden="true" /></span>}
                               {selecting && <span className={`absolute right-2 top-2 grid size-7 place-items-center rounded-full border border-white ${selected ? 'bg-[#4A443F] text-white' : 'bg-black/30'}`}>{selected && <Check size={17} aria-hidden="true" />}</span>}
                             </button>
