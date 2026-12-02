@@ -776,7 +776,7 @@ export function WishesMomentsSection({
                             : photos;
                           return (
                             <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-[2/3] overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
-                              <AlbumThumbnail photos={previewPhotos} interval={3600 + index * 550} />
+                              <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? photos : undefined} interval={3600 + index * 550} />
                               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent p-3 pt-12 sm:p-4 sm:pt-14">
                                 <span>
                                   <span className="block text-base font-semibold sm:text-xl">{label}</span>
