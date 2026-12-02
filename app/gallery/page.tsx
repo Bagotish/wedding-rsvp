@@ -10,20 +10,24 @@ import {
   type GalleryMediaItem,
 } from '../data/postWeddingGallery';
 
-type FilterTab = 'all' | GalleryCategory;
+type FilterTab = 'all' | Exclude<GalleryCategory, 'album'>;
 
 const TABS: { id: FilterTab; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'photobooth', label: 'Photobooth' },
-  { id: 'photoshoot', label: 'Photoshoot' },
+  { id: 'nikah', label: 'Nikah' },
+  { id: 'sanding', label: 'Sanding' },
+  { id: 'prewedding', label: 'Prewedding' },
   { id: 'video', label: 'Video' },
 ];
 
-function getYoutubeEmbedUrl(url: string): string | null {
+function getEmbedUrl(url: string): string | null {
   const match = url.match(
     /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
   );
-  return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+  if (match) return `https://www.youtube.com/embed/${match[1]}`;
+  const driveMatch = url.match(/drive\.google\.com\/file\/d\/([^/?]+)/);
+  return driveMatch ? `https://drive.google.com/file/d/${driveMatch[1]}/preview` : null;
 }
 
 export default function GalleryPage() {
@@ -36,13 +40,7 @@ export default function GalleryPage() {
       .then((res) => (res.ok ? res.json() : []))
       .then((json) => {
         if (Array.isArray(json) && json.length > 0) {
-          const mapped: GalleryMediaItem[] = json.map((item: { id: string; name?: string; image_url: string }) => ({
-            id: `drive-${item.id}`,
-            category: 'photoshoot',
-            title: item.name,
-            src: item.image_url,
-          }));
-          setDriveItems(mapped);
+          setDriveItems(json);
         }
       })
       .catch(() => {
@@ -50,7 +48,7 @@ export default function GalleryPage() {
       });
   }, []);
 
-  const allItems = useMemo(() => [...POST_WEDDING_MEDIA, ...driveItems], [driveItems]);
+  const allItems = useMemo(() => [...POST_WEDDING_MEDIA, ...driveItems].filter(({ category }) => category !== 'album'), [driveItems]);
 
   const filteredItems = useMemo(() => {
     if (activeTab === 'all') return allItems;
@@ -61,7 +59,9 @@ export default function GalleryPage() {
     () => ({
       all: allItems.length,
       photobooth: allItems.filter((i) => i.category === 'photobooth').length,
-      photoshoot: allItems.filter((i) => i.category === 'photoshoot').length,
+      nikah: allItems.filter((i) => i.category === 'nikah').length,
+      sanding: allItems.filter((i) => i.category === 'sanding').length,
+      prewedding: allItems.filter((i) => i.category === 'prewedding').length,
       video: allItems.filter((i) => i.category === 'video').length,
     }),
     [allItems]
@@ -143,7 +143,7 @@ export default function GalleryPage() {
             </span>
           </h1>
           <p className="text-[11px] text-[#A39584] tracking-wide">
-            Photobooth, Photoshoot &amp; Wedding Videos
+            Nikah, Sanding, Prewedding, Photobooth &amp; Wedding Films
           </p>
         </motion.div>
 
@@ -206,7 +206,7 @@ export default function GalleryPage() {
               <p className="text-xs text-[#A39584] max-w-sm mx-auto leading-relaxed">
                 This gallery is ready. Drop files into{' '}
                 <code className="text-[11px] bg-[#F3EFE9] px-1.5 py-0.5 rounded">
-                  public/gallery/{activeTab === 'all' ? 'photobooth|photoshoot|video' : activeTab}
+                   public/gallery/{activeTab === 'all' ? 'nikah|sanding|prewedding|photobooth|video' : activeTab}
                 </code>{' '}
                 and list them in{' '}
                 <code className="text-[11px] bg-[#F3EFE9] px-1.5 py-0.5 rounded">
@@ -241,7 +241,7 @@ export default function GalleryPage() {
                         alt={item.title || 'Wedding video'}
                         className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                       />
-                    ) : (
+                    ) : !getEmbedUrl(item.src) ? (
                       <video
                         src={item.src}
                         muted
@@ -249,7 +249,7 @@ export default function GalleryPage() {
                         preload="metadata"
                         className="absolute inset-0 w-full h-full object-cover"
                       />
-                    )}
+                    ) : null}
                     <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors duration-500 flex items-center justify-center">
                       <div className="w-11 h-11 rounded-full bg-white/90 text-[#4A443F] flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
                         <Play size={16} fill="currentColor" className="ml-0.5" />
@@ -338,9 +338,10 @@ export default function GalleryPage() {
 
               <div className="relative rounded-2xl overflow-hidden bg-black/5 flex items-center justify-center max-h-[75vh]">
                 {selectedItem.category === 'video' ? (
-                  getYoutubeEmbedUrl(selectedItem.src) ? (
+                  getEmbedUrl(selectedItem.src) ? (
                     <iframe
-                      src={getYoutubeEmbedUrl(selectedItem.src)!}
+                      src={getEmbedUrl(selectedItem.src)!}
+                      title={selectedItem.title || 'Wedding film'}
                       className="w-full aspect-video"
                       allow="autoplay; encrypted-media; picture-in-picture"
                       allowFullScreen

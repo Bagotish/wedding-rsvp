@@ -1,10 +1,15 @@
 'use client';
 
-import { useState, useEffect, type RefObject } from 'react';
+import { useState, useEffect, useId, useRef, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Film, Play, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Download, Film, Play, X } from 'lucide-react';
+import { downloadPhoto, downloadPhotoZip } from '../../lib/photoDownloads';
 import { MotionWeddingImage } from '../WeddingImage';
+import { WeddingAlbum } from '../WeddingAlbum';
+import { AlbumThumbnail } from '../AlbumThumbnail';
+import { FilmPreview } from '../FilmPreview';
 import type { GuestEntry } from '../../types/wedding';
 import {
   POST_WEDDING_MEDIA,
@@ -29,10 +34,25 @@ interface WishesMomentsSectionProps {
   onSelectGalleryMedia: (item: GalleryMediaItem | null) => void;
 }
 
-const GALLERY_SUB_TABS: { id: GalleryCategory; label: string }[] = [
+type PhotoCollection = Exclude<GalleryCategory, 'video' | 'album'>;
+
+const FILM_PREVIEWS: Partial<Record<string, string>> = {
+  'drive-video-1FatYDP816WcmWK5zFyUFgMOHqxQijMSJ': '/gallery/previews/full.mp4?v=1-13',
+  'drive-video-1nRNRQBjNwXFIEiAJsLKcziJ4_5zGK6TI': '/gallery/previews/teaser.mp4',
+};
+
+// Drive file IDs keep the selected previews stable when the album order changes.
+const COLLECTION_PREVIEW_IDS: Partial<Record<PhotoCollection, string[]>> = {
+  nikah: ['1Ac1oXFl-50kT_v1TEtX7_50Q3v0-PhKb', '1YSELpQ4SzloEhDbZ-NRMQBcnAPCRnhnZ', '1Z1cwIs9tvigTJB3_5f87WBDp7D17T_Az', '1CMgfZRgCT3hUVmeIX-onxzwN0zkDCR5E', '1kQAYlbtklDfw7z_eLA_z8OvH5JoH1cBv'],
+  sanding: ['1HmlB23YkKCPKn5SZ9lTr0lbYj0ULuxMb', '15tAIbTluIv7BqCXfS6b_m2ZU_TnjvcgK', '1qhH18ntj1o6JZdwuQTnmRuAYegLc1TAc', '1fjtFNs9z1-TUyppWVxmpMalhOBKx7tNv', '1FQaYXCvTr5tiDFaD54_vIRPTEFurAFjF'],
+  prewedding: ['1pHQmqcEvSwpYeBztLzRhz3J_LGuNG_TY', '1Mjz8xCqAanrQsztoLI8gG1hOIARucKJ4', '1teZiOkvQt_9M0moHV12RKEft4B-ZeYtC', '18V302BXjSHU79sP7v_-bA2rltdFaKN0H', '19_ukR9YWGspod8_rPHME4GiHh93L6zfB'],
+};
+
+const PHOTO_COLLECTIONS: { id: PhotoCollection; label: string }[] = [
+  { id: 'nikah', label: 'Nikah' },
+  { id: 'sanding', label: 'Sanding' },
+  { id: 'prewedding', label: 'Prewedding' },
   { id: 'photobooth', label: 'Photobooth' },
-  { id: 'photoshoot', label: 'Photoshoot' },
-  { id: 'video', label: 'Video' },
 ];
 
 function getEmbedUrl(url: string): string | null {
@@ -45,6 +65,115 @@ function getEmbedUrl(url: string): string | null {
   if (driveMatch) return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
 
   return null;
+}
+
+function GalleryPhotoViewer({ item, onClose, onDownload, downloading }: {
+  item: GalleryMediaItem;
+  onClose: () => void;
+  onDownload: () => void;
+  downloading: boolean;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label="Photo viewer"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-[#141414] p-0 text-white backdrop:bg-[#141414]"
+    >
+      <div className="flex h-full flex-col px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-5">
+        <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-white/10 px-2 pb-2">
+          <button type="button" aria-label="Close photo" onClick={onClose} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
+            <X size={22} aria-hidden="true" />
+          </button>
+          <span className="text-sm font-medium capitalize">{item.category}</span>
+          <button type="button" aria-label={downloading ? 'Downloading photo' : 'Download photo'} disabled={downloading} onClick={onDownload} className="grid size-11 justify-self-end place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-40">
+            <Download size={20} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="relative min-h-0 flex-1">
+          <img src={item.src} alt={item.caption || `${item.category} photo`} className="absolute inset-0 h-full w-full object-contain" />
+        </div>
+        {item.caption && <p className="px-2 py-2 text-center text-sm text-white/75">{item.caption}</p>}
+      </div>
+    </dialog>
+  );
+}
+
+function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const title = item.title || 'Wedding Film';
+  const embedUrl = getEmbedUrl(item.src);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-black p-0 text-white backdrop:bg-black"
+    >
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.22 }}
+        className="flex h-full min-h-0 flex-col"
+      >
+        <header className="flex shrink-0 items-center gap-3 bg-linear-to-b from-[#171717] to-black px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-4 sm:px-6">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Back to gallery"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <ArrowLeft size={24} aria-hidden="true" />
+          </button>
+          <div className="min-w-0">
+            <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-[#ff525c]">Wedding Films</p>
+            <h2 id={titleId} className="truncate text-sm font-semibold sm:text-lg">{title}</h2>
+          </div>
+        </header>
+
+        <div className="relative min-h-0 flex-1">
+          {embedUrl ? (
+            <iframe
+              src={embedUrl}
+              title={title}
+              className="absolute inset-0 block h-full w-full border-0"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+            />
+          ) : (
+            <video
+              src={item.src}
+              poster={item.thumbnail}
+              controls
+              autoPlay
+              playsInline
+              className="absolute inset-0 block h-full w-full object-contain"
+            />
+          )}
+        </div>
+        {item.caption && <p className="shrink-0 px-4 py-2 text-center text-sm text-white/65">{item.caption}</p>}
+      </motion.div>
+    </dialog>
+  );
 }
 
 export function WishesMomentsSection({
@@ -61,7 +190,12 @@ export function WishesMomentsSection({
   selectedGalleryMedia,
   onSelectGalleryMedia,
 }: WishesMomentsSectionProps) {
-  const [galleryCategory, setGalleryCategory] = useState<GalleryCategory>('photobooth');
+  const [galleryCategory, setGalleryCategory] = useState<PhotoCollection | null>(null);
+  const memoriesSection = useRef<HTMLElement>(null);
+  const [albumOpen, setAlbumOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
+  const [downloadStatus, setDownloadStatus] = useState('');
   const [driveGalleryItems, setDriveGalleryItems] = useState<GalleryMediaItem[]>([]);
   const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
 
@@ -88,11 +222,48 @@ export function WishesMomentsSection({
 
   const liveData = data.filter((item) => item.type === 'live');
   const allGalleryItems = [...POST_WEDDING_MEDIA, ...driveGalleryItems];
-  const galleryItems = allGalleryItems.filter((item) => item.category === galleryCategory);
+  const films = allGalleryItems.filter((item) => item.category === 'video');
+  const albumPages = allGalleryItems.filter((item) => item.category === 'album');
+  const albumCover = albumPages[0];
+  const galleryItems = galleryCategory === null
+    ? films
+    : allGalleryItems.filter((item) => item.category === galleryCategory);
+  const collectionTitle = PHOTO_COLLECTIONS.find(({ id }) => id === galleryCategory)?.label;
+
+  function changeCollection(category: PhotoCollection | null) {
+    setGalleryCategory(category);
+    setSelecting(false);
+    setSelectedPhotos(new Set());
+  }
+
+  function returnToGallery() {
+    changeCollection(null);
+    window.requestAnimationFrame(() => {
+      memoriesSection.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+  }
+
+  async function savePhotos(items: GalleryMediaItem[]) {
+    if (downloadStatus || !items.length) return;
+    setDownloadStatus(items.length === 1 ? 'Downloading photo…' : `Preparing ZIP (0/${items.length})…`);
+    try {
+      if (items.length === 1) {
+        await downloadPhoto(items[0]);
+      } else {
+        const failed = await downloadPhotoZip(items, galleryCategory ?? 'wedding', (done) => setDownloadStatus(`Preparing ZIP (${done}/${items.length})…`));
+        if (failed) onShowToast(`${failed} gambar gagal dimuat turun. Gambar lain ada dalam ZIP.`, 'error');
+      }
+    } catch {
+      onShowToast('Gambar tak dapat dimuat turun. Cuba lagi.', 'error');
+    } finally {
+      setDownloadStatus('');
+    }
+  }
 
   return (
     <>
       <motion.section
+        ref={memoriesSection}
         className="relative min-h-[100dvh] w-full flex flex-col items-center snap-start px-4 pt-20 pb-20 overflow-x-hidden"
         initial={{ opacity: 0 }}
         whileInView={{ opacity: 1 }}
@@ -104,8 +275,10 @@ export function WishesMomentsSection({
           whileInView={{ opacity: 1, y: 0 }}
           className="w-full max-w-md space-y-8"
         >
-          <div className="flex bg-[#F3EFE9] p-1 rounded-full border border-[#D6C7B5]/20 shadow-inner">
+          <nav aria-label="Wedding memories" className="flex bg-[#F3EFE9] p-1 rounded-full border border-[#D6C7B5]/20 shadow-inner">
             <button
+              type="button"
+              aria-pressed={subTabRolls === 'wishes'}
               onClick={() => onChangeSubTabRolls('wishes')}
               className={`flex-1 py-3 rounded-full text-[9px] font-black uppercase tracking-[0.2em] transition-all duration-300 ${
                 subTabRolls === 'wishes' ? 'bg-white shadow-md text-[#4A443F]' : 'text-[#A39584]/60'
@@ -114,6 +287,8 @@ export function WishesMomentsSection({
               Wishes
             </button>
             <button
+              type="button"
+              aria-pressed={subTabRolls === 'moments'}
               onClick={() => {
                 if (isLocked) {
                   onShowToast('MOMENTS AKAN DIBUKA PADA 08.08.2026', 'error');
@@ -130,7 +305,7 @@ export function WishesMomentsSection({
               }`}
             >
               {isLocked && (
-                <svg viewBox="0 0 24 24" fill="currentColor" className="w-2.5 h-2.5 opacity-60">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="w-2.5 h-2.5 opacity-60">
                   <path
                     fillRule="evenodd"
                     d="M12 1.5a5.25 5.25 0 00-5.25 5.25v3H5.25A2.25 2.25 0 003 12v9a2.25 2.25 0 002.25 2.25h13.5A2.25 2.25 0 0021 21v-9a2.25 2.25 0 00-2.25-2.25h-1.5v-3A5.25 5.25 0 0012 1.5zm-3.75 8.25v-3a3.75 3.75 0 117.5 0v3H8.25z"
@@ -141,14 +316,19 @@ export function WishesMomentsSection({
               Moments
             </button>
             <button
-              onClick={() => onChangeSubTabRolls('gallery')}
+              type="button"
+              aria-pressed={subTabRolls === 'gallery'}
+              onClick={() => {
+                changeCollection(null);
+                onChangeSubTabRolls('gallery');
+              }}
               className={`flex-1 py-3 rounded-full text-[9px] font-black uppercase tracking-[0.2em] transition-all duration-300 ${
                 subTabRolls === 'gallery' ? 'bg-white shadow-md text-[#4A443F]' : 'text-[#A39584]/60'
               }`}
             >
               Gallery
             </button>
-          </div>
+          </nav>
 
           <div className="min-h-[400px] flex flex-col items-center">
             <AnimatePresence mode="wait">
@@ -271,40 +451,39 @@ export function WishesMomentsSection({
                   exit={{ opacity: 0, y: -8 }}
                   className="w-full space-y-6"
                 >
-                  {/* Minimalist Underline Sub-Filter */}
-                  <div className="flex justify-center gap-7 border-b border-[#D6C7B5]/25 px-2">
-                    {GALLERY_SUB_TABS.map((cat) => (
-                      <button
-                        key={cat.id}
-                        onClick={() => setGalleryCategory(cat.id)}
-                        className={`pb-3 text-[9px] font-black uppercase tracking-[0.22em] relative transition-colors ${
-                          galleryCategory === cat.id
-                            ? 'text-[#4A443F]'
-                            : 'text-[#A39584]/50 hover:text-[#4A443F]/80'
-                        }`}
-                      >
-                        {cat.label}
-                        {galleryCategory === cat.id && (
-                          <motion.div
-                            layoutId="gallerySubTabLine"
-                            className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[#4A443F] rounded-full"
-                          />
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                  {galleryCategory === null ? (
+                    <header className="px-1">
+                      <h2 className="font-serif text-2xl leading-tight text-[#4A443F] sm:text-3xl">Wedding Films</h2>
+                    </header>
+                  ) : (
+                    <header className="px-1">
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#756453]">Photo Collections</p>
+                      <h2 className="font-serif text-3xl leading-tight text-[#4A443F]">{collectionTitle}</h2>
+                    </header>
+                  )}
+
+                  {galleryCategory !== null && galleryItems.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6C7B5]/50 px-1 pb-2 text-xs text-[#756453]">
+                      <span role="status">{downloadStatus || (selecting ? `${selectedPhotos.size} selected` : `${galleryItems.length} photos`)}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {selecting && <button type="button" disabled={!!downloadStatus} onClick={() => setSelectedPhotos(selectedPhotos.size === galleryItems.length ? new Set() : new Set(galleryItems.map(({ id }) => id)))} className="min-h-11 px-2 font-semibold disabled:opacity-50">{selectedPhotos.size === galleryItems.length ? 'Clear all' : 'Select all'}</button>}
+                        {selecting && <button type="button" disabled={!selectedPhotos.size || !!downloadStatus} onClick={() => void savePhotos(galleryItems.filter(({ id }) => selectedPhotos.has(id)))} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#4A443F] px-3 font-semibold text-white disabled:opacity-40"><Download size={14} aria-hidden="true" /> Download</button>}
+                        <button type="button" disabled={!!downloadStatus} onClick={() => { setSelecting(!selecting); setSelectedPhotos(new Set()); }} className="min-h-11 px-2 font-semibold disabled:opacity-50">{selecting ? 'Done' : 'Select'}</button>
+                      </div>
+                    </div>
+                  )}
 
                   {galleryItems.length === 0 ? (
                     <div className="bg-white/60 backdrop-blur-2xl border border-white/60 rounded-[32px] py-16 px-6 text-center shadow-[0_15px_35px_rgba(74,68,63,0.05)]">
                       <p className="text-[9px] text-[#A39584] uppercase tracking-[0.25em] italic">
-                        Tiada {galleryCategory} dikongsi...
+                        {galleryCategory === null ? 'Belum ada video dikongsi.' : 'Belum ada gambar dikongsi dalam album ini.'}
                       </p>
                     </div>
-                  ) : galleryCategory === 'video' ? (
-                    /* Editorial Video Cards */
-                    <div className="grid grid-cols-1 gap-4 px-1">
+                  ) : galleryCategory === null ? (
+                    <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3">
                       {galleryItems.map((item, idx) => {
                         const hasThumb = Boolean(item.thumbnail) && !brokenThumbs[item.id];
+                        const preview = FILM_PREVIEWS[item.id];
                         return (
                           <motion.button
                             key={item.id}
@@ -313,24 +492,22 @@ export function WishesMomentsSection({
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: idx * 0.05 }}
                             onClick={() => onSelectGalleryMedia(item)}
-                            className="w-full bg-white/75 backdrop-blur-2xl border border-white rounded-[28px] p-3 shadow-[0_15px_35px_rgba(74,68,63,0.07)] hover:shadow-[0_20px_45px_rgba(74,68,63,0.12)] transition-all text-left group"
+                            className="group relative isolate aspect-[2/3] w-[41%] shrink-0 snap-start overflow-hidden rounded-xl bg-[#211C18] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white sm:w-[32%]"
                           >
-                            <div className="relative aspect-[16/10] w-full rounded-[20px] overflow-hidden bg-gradient-to-br from-[#F3EFE9] to-[#E6DDD0]">
+                            <div className="absolute inset-0 overflow-hidden">
                               {hasThumb ? (
                                 <img
                                   src={item.thumbnail}
-                                  alt={item.title || 'Wedding Video'}
+                                  alt=""
+                                  loading="lazy"
                                   onError={() =>
                                     setBrokenThumbs((prev) => ({ ...prev, [item.id]: true }))
                                   }
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                                 />
-                              ) : item.src.includes('drive.google.com') ? (
-                                <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[#A39584]/70">
-                                  <Film size={24} strokeWidth={1.5} />
-                                  <span className="text-[8px] font-bold uppercase tracking-[0.3em]">
-                                    Wedding Film
-                                  </span>
+                              ) : preview || getEmbedUrl(item.src) ? (
+                                <div className="grid h-full w-full place-items-center bg-linear-to-br from-[#594A3F] to-[#211C18]">
+                                  <Film size={38} strokeWidth={1} className="-translate-y-7 text-white/35" aria-hidden="true" />
                                 </div>
                               ) : (
                                 <video
@@ -342,19 +519,15 @@ export function WishesMomentsSection({
                                 />
                               )}
 
-                              <div className="absolute inset-0 bg-black/15 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-                                <div className="w-12 h-12 rounded-full bg-white/90 backdrop-blur-md text-[#4A443F] flex items-center justify-center shadow-xl group-hover:scale-110 transition-transform duration-300">
-                                  <Play size={16} fill="currentColor" className="ml-0.5" />
-                                </div>
-                              </div>
+                              {preview && <FilmPreview src={preview} />}
                             </div>
 
-                            <div className="px-2 pt-3 pb-1 flex items-center justify-between gap-3">
-                              <p className="text-[11px] font-serif italic text-[#4A443F] truncate">
+                            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/70 to-transparent px-2.5 pb-3 pt-12">
+                              <p className="line-clamp-3 break-words text-xs font-semibold leading-tight sm:text-sm">
                                 {item.title || `Wedding Video ${idx + 1}`}
                               </p>
-                              <span className="text-[7px] font-black uppercase tracking-[0.25em] text-[#A39584] shrink-0">
-                                Play
+                              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#211C18] transition-transform group-hover:scale-105">
+                                <Play size={13} fill="currentColor" className="ml-0.5" aria-hidden="true" />
                               </span>
                             </div>
                           </motion.button>
@@ -364,25 +537,66 @@ export function WishesMomentsSection({
                   ) : (
                     /* Spaced Rounded Photo Tiles (no awkward empty grid gaps) */
                     <div className="grid grid-cols-2 gap-3 px-1">
-                      {galleryItems.map((item, idx) => (
-                        <motion.button
-                          key={item.id}
-                          type="button"
-                          initial={{ opacity: 0, scale: 0.97 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ delay: idx * 0.03 }}
-                          onClick={() => onSelectGalleryMedia(item)}
-                          className="relative aspect-[4/5] rounded-[24px] overflow-hidden bg-[#F3EFE9] border border-white shadow-[0_12px_30px_rgba(74,68,63,0.06)] cursor-pointer group"
-                        >
-                          <img
-                            src={item.src}
-                            alt={item.title || galleryCategory}
-                            loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                          />
-                        </motion.button>
-                      ))}
+                      {galleryItems.map((item, idx) => {
+                        const selected = selectedPhotos.has(item.id);
+                        return (
+                          <div key={item.id} className="relative aspect-[4/5]">
+                            <button type="button" aria-pressed={selecting ? selected : undefined} aria-label={`${selecting ? 'Select' : 'Open'} photo ${idx + 1}`} disabled={selecting && !!downloadStatus} onClick={() => {
+                              if (!selecting) { onSelectGalleryMedia(item); return; }
+                              setSelectedPhotos((current) => {
+                                const next = new Set(current);
+                                if (next.has(item.id)) next.delete(item.id);
+                                else next.add(item.id);
+                                return next;
+                              });
+                            }} className={`group h-full w-full overflow-hidden rounded-[24px] border bg-[#F3EFE9] ${selected ? 'border-[#756453] ring-2 ring-[#756453]' : 'border-white'}`}>
+                              <img src={item.thumbnail || item.src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                              {selecting && <span className={`absolute right-2 top-2 grid size-7 place-items-center rounded-full border border-white ${selected ? 'bg-[#4A443F] text-white' : 'bg-black/30'}`}>{selected && <Check size={17} aria-hidden="true" />}</span>}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
+                  )}
+                  {galleryCategory === null && albumCover && (
+                    <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="wedding-album-title">
+                      <button type="button" onClick={() => setAlbumOpen(true)} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
+                        <span className="relative aspect-[5/4] w-[46%] shrink-0 overflow-hidden rounded-md bg-[#D6C7B5]">
+                          <img src="/gallery/wedding-album-page-01.jpg" alt="" loading="lazy" className="h-full w-full object-cover" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span id="wedding-album-title" className="block font-serif text-2xl leading-tight sm:text-3xl">Wedding Album</span>
+                          <span className="mt-1 block text-xs text-[#756453]">{albumPages.length - 1} pages</span>
+                        </span>
+                        <ChevronRight size={17} className="shrink-0 text-[#756453] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                      </button>
+                    </section>
+                  )}
+                  {galleryCategory === null && (
+                    <section className="space-y-3 px-1" aria-labelledby="photo-collections-title">
+                      <h2 id="photo-collections-title" className="font-serif text-2xl text-[#4A443F] sm:text-3xl">Photo Collections</h2>
+                      <div className="grid grid-cols-2 gap-3">
+                        {PHOTO_COLLECTIONS.map(({ id, label }, index) => {
+                          const photos = allGalleryItems.filter((item) => item.category === id);
+                          const featuredIds = COLLECTION_PREVIEW_IDS[id];
+                          const previewPhotos = featuredIds
+                            ? featuredIds.map((fileId) => photos.find((photo) => photo.id === `drive-${id}-${fileId}`)).filter((photo): photo is GalleryMediaItem => Boolean(photo))
+                            : photos;
+                          return (
+                            <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-[2/3] overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
+                              <AlbumThumbnail photos={previewPhotos} interval={3600 + index * 550} />
+                              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent p-3 pt-12 sm:p-4 sm:pt-14">
+                                <span>
+                                  <span className="block text-base font-semibold sm:text-xl">{label}</span>
+                                  <span className="block text-[11px] text-white/80">{photos.length ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}` : 'Photo album'}</span>
+                                </span>
+                                <ChevronRight aria-hidden="true" size={18} className="shrink-0 text-white/80" />
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
                   )}
                 </motion.div>
               )}
@@ -419,69 +633,39 @@ export function WishesMomentsSection({
         </motion.div>
       </motion.section>
 
-      <AnimatePresence>
-        {selectedGalleryMedia && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => onSelectGalleryMedia(null)}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-white/40 backdrop-blur-sm transition-all duration-500"
+      {subTabRolls === 'gallery' && galleryCategory !== null && createPortal(
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[190] mx-auto max-w-md px-4">
+          <button
+            type="button"
+            onClick={returnToGallery}
+            aria-label="Return to photo collections"
+            className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-[#4A443F] px-4 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-[#342F2B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A443F]"
           >
-            <motion.div
-              initial={{ scale: 0.92, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.92, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md bg-white/90 backdrop-blur-2xl p-4 rounded-[32px] shadow-[0_30px_60px_rgba(74,68,63,0.18)] border border-white space-y-3"
-            >
-              <div className="flex items-center justify-between px-2 pt-1">
-                <span className="text-[8px] font-black uppercase tracking-[0.3em] text-[#A39584]">
-                  {selectedGalleryMedia.category}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onSelectGalleryMedia(null)}
-                  className="p-1.5 rounded-full bg-[#F3EFE9] text-[#4A443F] hover:bg-[#E8DED1] transition-colors"
-                >
-                  <X size={14} />
-                </button>
-              </div>
+            <ArrowLeft size={18} strokeWidth={1.7} aria-hidden="true" />
+            Back to albums
+          </button>
+        </div>,
+        document.body
+      )}
 
-              {selectedGalleryMedia.category === 'video' ? (
-                getEmbedUrl(selectedGalleryMedia.src) ? (
-                  <iframe
-                    src={getEmbedUrl(selectedGalleryMedia.src)!}
-                    className="w-full aspect-video rounded-2xl bg-black/5"
-                    allow="autoplay; encrypted-media; picture-in-picture"
-                    allowFullScreen
-                  />
-                ) : (
-                  <video
-                    src={selectedGalleryMedia.src}
-                    controls
-                    autoPlay
-                    playsInline
-                    className="w-full max-h-[70vh] rounded-2xl"
-                  />
-                )
-              ) : (
-                <img
-                  src={selectedGalleryMedia.src}
-                  alt={selectedGalleryMedia.title || selectedGalleryMedia.category}
-                  className="w-full max-h-[70vh] object-contain rounded-2xl"
-                />
-              )}
+      {albumOpen && albumCover && <WeddingAlbum pages={albumPages} onClose={() => setAlbumOpen(false)} />}
 
-              {selectedGalleryMedia.title && (
-                <p className="text-center text-[11px] font-serif italic text-[#4A443F] pb-1">
-                  {selectedGalleryMedia.title}
-                </p>
-              )}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {selectedGalleryMedia?.category === 'video' && (
+        <WeddingFilmPlayer
+          key={selectedGalleryMedia.id}
+          item={selectedGalleryMedia}
+          onClose={() => onSelectGalleryMedia(null)}
+        />
+      )}
+
+      {selectedGalleryMedia && selectedGalleryMedia.category !== 'video' && (
+        <GalleryPhotoViewer
+          item={selectedGalleryMedia}
+          onClose={() => onSelectGalleryMedia(null)}
+          onDownload={() => void savePhotos([selectedGalleryMedia])}
+          downloading={!!downloadStatus}
+        />
+      )}
     </>
   );
 }
