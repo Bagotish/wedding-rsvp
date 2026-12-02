@@ -4,7 +4,7 @@ import { useState, useEffect, useId, useRef, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Play, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Maximize, Minimize, Play, X } from 'lucide-react';
 import { downloadPhoto, downloadPhotoZip } from '../../lib/photoDownloads';
 import { MotionWeddingImage } from '../WeddingImage';
 import { WeddingAlbum } from '../WeddingAlbum';
@@ -136,6 +136,10 @@ function GalleryPhotoViewer({ item, onClose, onDownload, downloading, onPrevious
 
 function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
+  const [isPhone, setIsPhone] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [playerFullscreen, setPlayerFullscreen] = useState(false);
   const titleId = useId();
   const title = item.title || 'Wedding Film';
   const embedUrl = getEmbedUrl(item.src);
@@ -151,6 +155,68 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
     return () => dialog?.close();
   }, []);
 
+  useEffect(() => {
+    setIsPhone(/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
+      || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600));
+  }, []);
+
+  useEffect(() => {
+    if (!isPhone) return;
+    const player = playerRef.current;
+    const orientation = screen.orientation as (ScreenOrientation & {
+      lock?: (value: 'landscape') => Promise<void>;
+    }) | undefined;
+    let locking = false;
+    let locked = false;
+    let active = true;
+    const isPlayerFullscreen = () => !!document.fullscreenElement && !!player?.contains(document.fullscreenElement);
+    const unlock = () => {
+      if (locked) orientation?.unlock();
+      locked = false;
+    };
+
+    function onFullscreenChange() {
+      setPlayerFullscreen(document.fullscreenElement === player);
+      if (!isPlayerFullscreen()) {
+        unlock();
+      } else if (orientation?.lock && !locking && !locked) {
+        locking = true;
+        void orientation.lock('landscape').then(() => {
+          locked = true;
+          if (!active || !isPlayerFullscreen()) unlock();
+        }).catch(() => {
+          // Some phones or browsers don't allow a web page to lock rotation.
+        }).finally(() => { locking = false; });
+      }
+    }
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => {
+      active = false;
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      unlock();
+    };
+  }, [isPhone]);
+
+  async function enterFullscreen() {
+    const player = playerRef.current;
+    if (!player) return;
+    if (player.requestFullscreen) {
+      try {
+        await player.requestFullscreen();
+        return;
+      } catch {
+        // Fall back to an expanded in-page player when fullscreen is denied.
+      }
+    }
+    setExpanded(true);
+  }
+
+  async function exitFullscreen() {
+    if (playerFullscreen) await document.exitFullscreen();
+    else setExpanded(false);
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -158,6 +224,10 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
+        if (expanded) {
+          setExpanded(false);
+          return;
+        }
         onClose();
       }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[#141414] p-0 text-white backdrop:bg-[#141414]"
@@ -168,7 +238,7 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
         transition={{ duration: 0.22 }}
         className="flex h-full min-h-0 flex-col pt-[max(0.5rem,env(safe-area-inset-top))]"
       >
-        <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2 pb-2 sm:gap-3 sm:px-4">
+        <header inert={expanded} className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2 pb-2 sm:gap-3 sm:px-4">
           <button
             type="button"
             onClick={onClose}
@@ -178,6 +248,11 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
             <X size={22} aria-hidden="true" />
           </button>
           <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-medium sm:text-base">{title}</h2>
+          {isPhone && !expanded && !playerFullscreen && (
+            <button type="button" onClick={() => void enterFullscreen()} aria-label="Enter fullscreen" title="Enter fullscreen" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2">
+              <Maximize size={20} aria-hidden="true" />
+            </button>
+          )}
           {driveViewUrl && (
             <a
               href={driveViewUrl}
@@ -204,7 +279,7 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
           )}
         </header>
 
-        <div className="relative min-h-0 flex-1 bg-black">
+        <div ref={playerRef} className={`${expanded ? 'absolute inset-0 z-10' : 'relative min-h-0 flex-1'} bg-black`}>
           {embedUrl ? (
             <iframe
               src={embedUrl}
@@ -223,9 +298,19 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
               className="absolute inset-0 block h-full w-full object-contain"
             />
           )}
+          {(expanded || playerFullscreen) && (
+            <div className="pointer-events-none absolute top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] z-10 flex items-center gap-2">
+              <button type="button" autoFocus onClick={() => void exitFullscreen()} aria-label="Exit fullscreen" className="pointer-events-auto grid size-11 place-items-center rounded-full bg-black/75 text-white focus-visible:outline-2">
+                <Minimize size={20} aria-hidden="true" />
+              </button>
+              <p className="rounded-full bg-black/75 px-3 py-2 text-xs text-white landscape:hidden">Rotate your phone for landscape</p>
+            </div>
+          )}
         </div>
-        {item.caption && <p className="shrink-0 px-4 py-2 text-center text-sm text-white/65">{item.caption}</p>}
-        <GalleryComments key={item.id} mediaId={item.id} />
+        <footer inert={expanded} className="shrink-0">
+          {item.caption && <p className="px-4 py-2 text-center text-sm text-white/65">{item.caption}</p>}
+          <GalleryComments key={item.id} mediaId={item.id} />
+        </footer>
       </motion.div>
     </dialog>
   );
