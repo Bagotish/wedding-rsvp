@@ -47,6 +47,13 @@ const FILM_PREVIEWS: Partial<Record<string, string>> = {
 
 // Drive file IDs keep the selected previews stable when the album order changes.
 const COLLECTION_PREVIEW_IDS: Partial<Record<PhotoCollection, string[]>> = {
+  photobooth: [
+    '1_p2DJkmW-iVRM0SdQtPdXlo7tdQXmbFf',
+    '1U6UGTPViMBjnMnrrwUa6QBLbL56l3tw2',
+    '15ibM6z7yRSmk4-8UsJ2-b9vn92qN7TBG',
+    '1sDSHgnR0Qx8je0mJhvBC1AjTZiQKzLN4',
+    '1fUIMKYxnEAOASEEAfuzdTZGvmVu70gxO',
+  ],
   nikah: ['1Ac1oXFl-50kT_v1TEtX7_50Q3v0-PhKb', '1YSELpQ4SzloEhDbZ-NRMQBcnAPCRnhnZ', '1Z1cwIs9tvigTJB3_5f87WBDp7D17T_Az', '1CMgfZRgCT3hUVmeIX-onxzwN0zkDCR5E', '1kQAYlbtklDfw7z_eLA_z8OvH5JoH1cBv'],
   sanding: ['1HmlB23YkKCPKn5SZ9lTr0lbYj0ULuxMb', '15tAIbTluIv7BqCXfS6b_m2ZU_TnjvcgK', '1qhH18ntj1o6JZdwuQTnmRuAYegLc1TAc', '1fjtFNs9z1-TUyppWVxmpMalhOBKx7tNv', '1FQaYXCvTr5tiDFaD54_vIRPTEFurAFjF'],
   prewedding: ['1pHQmqcEvSwpYeBztLzRhz3J_LGuNG_TY', '1Mjz8xCqAanrQsztoLI8gG1hOIARucKJ4', '1teZiOkvQt_9M0moHV12RKEft4B-ZeYtC', '18V302BXjSHU79sP7v_-bA2rltdFaKN0H', '19_ukR9YWGspod8_rPHME4GiHh93L6zfB'],
