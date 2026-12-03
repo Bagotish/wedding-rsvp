@@ -8,7 +8,12 @@ import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
 import { GalleryImage } from './GalleryImage';
 import { GalleryComments } from './GalleryComments';
 
-export function WeddingAlbum({ pages, onClose, title = 'Wedding Album' }: { pages: GalleryMediaItem[]; onClose: () => void; title?: string }) {
+export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding Album' }: {
+  pages: GalleryMediaItem[];
+  onClose: () => void;
+  commentThreadId: 'wedding-album' | 'photobooth-album';
+  title?: string;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const titleId = useId();
@@ -150,7 +155,7 @@ export function WeddingAlbum({ pages, onClose, title = 'Wedding Album' }: { page
           </button>
         </footer>
         {downloadStatus && <p role="status" className="px-4 pb-2 text-center text-xs text-white/75">{downloadStatus}</p>}
-        {page && <GalleryComments key={page.id} mediaId={page.id} />}
+        {pages.length > 0 && <GalleryComments key={commentThreadId} mediaId={commentThreadId} />}
       </div>
     </dialog>
   );

@@ -15,6 +15,11 @@ export interface JooxPlayerHandle {
   pauseAudio: () => void;
 }
 
+function isLocalAudioMuted() {
+  return process.env.NODE_ENV !== 'production'
+    || (typeof window !== 'undefined' && /^(?:localhost|.*\.localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(window.location.hostname));
+}
+
 const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, suspended }, ref) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -25,6 +30,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
     if (!audio || suspended) return;
 
     try {
+      audio.muted = isLocalAudioMuted();
       audio.volume = 1;
       await audio.play();
       setIsPlaying(true);
@@ -57,6 +63,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    audio.muted = isLocalAudioMuted();
     if (suspended) {
       audio.pause();
       return;
@@ -109,7 +116,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   }, [isPlaying, suspended]);
   return (
     <div className="fixed top-8 left-8 z-[100] flex items-center h-[44px]">
-      <audio ref={audioRef} src="/song.mp3" loop preload="auto" playsInline />
+      <audio ref={audioRef} src="/song.mp3" loop preload="auto" playsInline muted={process.env.NODE_ENV !== 'production'} />
 
       <motion.div
         layout

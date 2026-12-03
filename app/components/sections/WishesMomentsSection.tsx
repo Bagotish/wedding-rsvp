@@ -51,6 +51,12 @@ const FILM_PREVIEWS: Partial<Record<string, string>> = {
   'drive-video-1nRNRQBjNwXFIEiAJsLKcziJ4_5zGK6TI': '/gallery/previews/teaser.mp4',
 };
 
+function getFilmPreview(item: GalleryMediaItem) {
+  return FILM_PREVIEWS[item.id] ?? (/^\[Full\]\s+Zulhilmi & Aimi Najwa$/i.test(item.title ?? '')
+    ? FILM_PREVIEWS['drive-video-1xmCzhFR5dSN_Sh6XVAftMjGSxctmKkFO']
+    : undefined);
+}
+
 // Drive file IDs keep the selected previews stable when the album order changes.
 const COLLECTION_PREVIEW_IDS: Partial<Record<PhotoCollection, string[]>> = {
   photobooth: [
@@ -700,7 +706,7 @@ export function WishesMomentsSection({
                     <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3">
                       {galleryItems.map((item, idx) => {
                         const hasThumb = Boolean(item.thumbnail) && !brokenThumbs[item.id];
-                        const preview = FILM_PREVIEWS[item.id];
+                         const preview = getFilmPreview(item);
                         return (
                           <motion.button
                             key={item.id}
@@ -875,8 +881,8 @@ export function WishesMomentsSection({
         document.body
       )}
 
-      {albumOpen && albumCover && <WeddingAlbum pages={albumPages} onClose={() => setAlbumOpen(false)} />}
-      {photoboothAlbumOpen && photoboothCover && <WeddingAlbum title="Photobooth Album" pages={photoboothPages} onClose={() => setPhotoboothAlbumOpen(false)} />}
+      {albumOpen && albumCover && <WeddingAlbum pages={albumPages} commentThreadId="wedding-album" onClose={() => setAlbumOpen(false)} />}
+      {photoboothAlbumOpen && photoboothCover && <WeddingAlbum title="Photobooth Album" pages={photoboothPages} commentThreadId="photobooth-album" onClose={() => setPhotoboothAlbumOpen(false)} />}
 
       {selectedGalleryMedia && isGalleryVideo(selectedGalleryMedia) && (
         <WeddingFilmPlayer
