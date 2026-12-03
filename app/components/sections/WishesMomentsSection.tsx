@@ -47,7 +47,7 @@ function getPhotoboothPhotoPreview(photo: GalleryMediaItem) {
 }
 
 const FILM_PREVIEWS: Partial<Record<string, string>> = {
-  'drive-video-1FatYDP816WcmWK5zFyUFgMOHqxQijMSJ': '/gallery/previews/full.mp4?v=1-13',
+  'drive-video-1xmCzhFR5dSN_Sh6XVAftMjGSxctmKkFO': '/gallery/previews/full.mp4?v=1-13',
   'drive-video-1nRNRQBjNwXFIEiAJsLKcziJ4_5zGK6TI': '/gallery/previews/teaser.mp4',
 };
 
