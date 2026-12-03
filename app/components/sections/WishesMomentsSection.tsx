@@ -54,11 +54,16 @@ const FILM_PREVIEWS: Partial<Record<string, string>> = {
 // Drive file IDs keep the selected previews stable when the album order changes.
 const COLLECTION_PREVIEW_IDS: Partial<Record<PhotoCollection, string[]>> = {
   photobooth: [
-    '1_p2DJkmW-iVRM0SdQtPdXlo7tdQXmbFf',
-    '1U6UGTPViMBjnMnrrwUa6QBLbL56l3tw2',
     '15ibM6z7yRSmk4-8UsJ2-b9vn92qN7TBG',
-    '1sDSHgnR0Qx8je0mJhvBC1AjTZiQKzLN4',
-    '1fUIMKYxnEAOASEEAfuzdTZGvmVu70gxO',
+    '14anNO_HGxTz1eNIfpcifzqcKgvuHYSVO',
+    '1qrz_5aFXEo2Np_cJIYVo3VZg9cktv6nL',
+    '1IUTjfIeSlT78A7bI8n2pg89R5kMSffr9',
+    '18I8Vy8I48H5y73BQo62ELKLPw6czCnrC',
+    '1ndseOUAXvckVu9ng79j3pMifUzbc0-dc',
+    '1nFP1dXjzuUveXmEBGRGPkR83Rl6kO-aR',
+    '11UdpI-SABikt8eWnAH7nVdS_hoHWNyv_',
+    '1EctdeCJK0P9RZmlF_qQ3yxlTyQaQ6Zb4',
+    '1x67LuPmJGZMvH7voO-7R7kay_qNfunrg',
   ],
   nikah: ['1Ac1oXFl-50kT_v1TEtX7_50Q3v0-PhKb', '1YSELpQ4SzloEhDbZ-NRMQBcnAPCRnhnZ', '1Z1cwIs9tvigTJB3_5f87WBDp7D17T_Az', '1CMgfZRgCT3hUVmeIX-onxzwN0zkDCR5E', '1kQAYlbtklDfw7z_eLA_z8OvH5JoH1cBv'],
   sanding: ['1HmlB23YkKCPKn5SZ9lTr0lbYj0ULuxMb', '15tAIbTluIv7BqCXfS6b_m2ZU_TnjvcgK', '1qhH18ntj1o6JZdwuQTnmRuAYegLc1TAc', '1fjtFNs9z1-TUyppWVxmpMalhOBKx7tNv', '1FQaYXCvTr5tiDFaD54_vIRPTEFurAFjF'],
@@ -793,7 +798,7 @@ export function WishesMomentsSection({
                             : photos;
                           return (
                             <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-[2/3] overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
-                              <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? photos : undefined} interval={3600 + index * 550} />
+                              <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? photos : undefined} maxSlides={featuredIds?.length} interval={3600 + index * 550} />
                               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent p-3 pt-12 sm:p-4 sm:pt-14">
                                 <span>
                                   <span className="block text-base font-semibold sm:text-xl">{label}</span>

@@ -6,8 +6,8 @@ import { Images } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
 import { GalleryImageLoader } from './GalleryImage';
 
-function samplePhotos(photos: GalleryMediaItem[]) {
-  const count = Math.min(5, photos.length);
+function samplePhotos(photos: GalleryMediaItem[], maxSlides: number) {
+  const count = Math.min(maxSlides, photos.length);
   return Array.from({ length: count }, (_, i) => photos[count === 1 ? 0 : Math.round(i * (photos.length - 1) / (count - 1))]);
 }
 
@@ -16,10 +16,11 @@ function getSources(photo: GalleryMediaItem) {
   return [preview, photo.thumbnail, photo.src];
 }
 
-export function AlbumThumbnail({ photos, fallbackPhotos = [], interval = 4200 }: {
+export function AlbumThumbnail({ photos, fallbackPhotos = [], interval = 4200, maxSlides = 5 }: {
   photos: GalleryMediaItem[];
   fallbackPhotos?: GalleryMediaItem[];
   interval?: number;
+  maxSlides?: number;
 }) {
   const root = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
@@ -28,15 +29,15 @@ export function AlbumThumbnail({ photos, fallbackPhotos = [], interval = 4200 }:
   const [hasLoaded, setHasLoaded] = useState(false);
   const [broken, setBroken] = useState<Record<string, boolean>>({});
   const retried = useRef(false);
-  function availableSlides(items: GalleryMediaItem[]) {
-    return samplePhotos(items).flatMap((photo) => {
+  function availableSlides(items: GalleryMediaItem[], limit: number) {
+    return samplePhotos(items, limit).flatMap((photo) => {
       const src = getSources(photo).find((url) => url && !broken[url]);
       return src ? [{ id: photo.id, src }] : [];
     });
   }
 
-  const preferred = availableSlides(photos);
-  const slides = preferred.length ? preferred : availableSlides(fallbackPhotos);
+  const preferred = availableSlides(photos, maxSlides);
+  const slides = preferred.length ? preferred : availableSlides(fallbackPhotos, 5);
   const index = Math.max(0, slides.findIndex(({ id }) => id === currentId));
   const current = slides[index];
   const next = slides.length > 1 ? slides[(index + 1) % slides.length] : undefined;
