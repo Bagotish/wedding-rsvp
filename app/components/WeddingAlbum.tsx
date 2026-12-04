@@ -1,12 +1,23 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type TouchEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Presentation, X } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
 import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
 import { GalleryImage } from './GalleryImage';
 import { GalleryComments } from './GalleryComments';
+
+const AUTO_ADVANCE_MS = 6000;
+
+type LockableOrientation = ScreenOrientation & {
+  lock?: (orientation: 'landscape') => Promise<void>;
+  unlock?: () => void;
+};
+
+function screenOrientation() {
+  return screen.orientation as LockableOrientation | undefined;
+}
 
 export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding Album', musicControlRef }: {
   pages: GalleryMediaItem[];
@@ -23,6 +34,9 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   const [showDownloads, setShowDownloads] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
+  const [idleKey, setIdleKey] = useState(0);
+  const [presenting, setPresenting] = useState(false);
+  const [rotateFallback, setRotateFallback] = useState(false);
   const downloadMenuId = useId();
   const page = pages[reader.index];
   const isBackCover = /^backcover$/i.test(page?.title ?? '');
@@ -44,6 +58,82 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       if (src) new window.Image().src = src;
     }
   }, [previousSrc, nextSrc]);
+
+  useEffect(() => {
+    if (showDownloads || pages.length < 2) return;
+    const timer = window.setTimeout(() => {
+      setReader((current) => {
+        if (current.from !== null) return current;
+        const index = (current.index + 1) % pages.length;
+        return { index, from: reduceMotion ? null : current.index };
+      });
+    }, AUTO_ADVANCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [idleKey, pages.length, reader.from, reader.index, reduceMotion, showDownloads]);
+
+  useEffect(() => {
+    function leavePresentation() {
+      if (document.fullscreenElement) return;
+      setPresenting(false);
+      setRotateFallback(false);
+      screenOrientation()?.unlock?.();
+    }
+    document.addEventListener('fullscreenchange', leavePresentation);
+    return () => document.removeEventListener('fullscreenchange', leavePresentation);
+  }, []);
+
+  useEffect(() => () => {
+    screenOrientation()?.unlock?.();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!presenting) return;
+    function syncFallback() {
+      setRotateFallback(window.matchMedia('(pointer: coarse)').matches && window.innerHeight > window.innerWidth);
+    }
+    syncFallback();
+    window.addEventListener('resize', syncFallback);
+    window.addEventListener('orientationchange', syncFallback);
+    return () => {
+      window.removeEventListener('resize', syncFallback);
+      window.removeEventListener('orientationchange', syncFallback);
+    };
+  }, [presenting]);
+
+  function noteInteraction() {
+    setIdleKey((key) => key + 1);
+  }
+
+  async function enterPresentation() {
+    setPresenting(true);
+    try {
+      await dialogRef.current?.requestFullscreen({ navigationUI: 'hide' });
+    } catch {
+      // Keep the presentation layout even when the browser blocks fullscreen.
+    }
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    const orientation = screenOrientation();
+    if (!orientation?.lock) return;
+    try {
+      await orientation.lock('landscape');
+    } catch {
+      setRotateFallback(window.innerHeight > window.innerWidth);
+    }
+  }
+
+  async function exitPresentation() {
+    setPresenting(false);
+    setRotateFallback(false);
+    screenOrientation()?.unlock?.();
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  }
+
+  function togglePresentation() {
+    noteInteraction();
+    if (presenting) void exitPresentation();
+    else void enterPresentation();
+  }
 
   function turn(direction: number) {
     setReader((current) => {
@@ -87,7 +177,10 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       ref={dialogRef}
       aria-labelledby={titleId}
       onCancel={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}
+      onPointerDown={noteInteraction}
+      onWheel={noteInteraction}
       onKeyDown={(event) => {
+        noteInteraction();
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault();
           turn(event.key === 'ArrowLeft' ? -1 : 1);
@@ -95,26 +188,41 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-[#141414] p-0 text-white backdrop:bg-[#141414]"
     >
-      <div className="flex h-full flex-col pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 px-4 pb-2">
+      <div
+        className="relative flex h-full flex-col pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))]"
+        style={rotateFallback ? ({
+          position: 'fixed',
+          left: '50%',
+          top: '50%',
+          width: '100dvh',
+          height: '100dvw',
+          transform: 'translate(-50%, -50%) rotate(90deg)',
+        } satisfies CSSProperties) : undefined}
+      >
+        <header className={presenting ? 'absolute inset-x-0 top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-linear-to-b from-black/75 to-transparent px-4 pb-4' : 'grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 px-4 pb-2'}>
           <button type="button" onClick={onClose} aria-label="Close album" className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
             <X size={22} aria-hidden="true" />
           </button>
           <h2 id={titleId} className="text-sm font-medium">{title}</h2>
-          <div className="relative z-20 justify-self-end">
-            <button type="button" aria-label="Album download options" aria-expanded={showDownloads} aria-controls={showDownloads ? downloadMenuId : undefined} onClick={() => setShowDownloads((open) => !open)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
-              <Download size={20} aria-hidden="true" />
+          <div className="relative z-20 flex items-center justify-self-end">
+            <button type="button" aria-label={presenting ? 'Exit presentation mode' : 'Presentation mode'} aria-pressed={presenting} onClick={togglePresentation} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
+              <Presentation size={20} aria-hidden="true" />
             </button>
-            {showDownloads && <div id={downloadMenuId} className="absolute right-0 top-full mt-1 w-48 rounded-lg border border-white/15 bg-[#252525] p-1 text-sm shadow-lg">
-              <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(false)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download page</button>
-              <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(true)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download album (ZIP)</button>
-            </div>}
+            <div className="relative">
+              <button type="button" aria-label="Album download options" aria-expanded={showDownloads} aria-controls={showDownloads ? downloadMenuId : undefined} onClick={() => setShowDownloads((open) => !open)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
+                <Download size={20} aria-hidden="true" />
+              </button>
+              {showDownloads && <div id={downloadMenuId} className="absolute right-0 top-full mt-1 w-48 rounded-lg border border-white/15 bg-[#252525] p-1 text-sm shadow-lg">
+                <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(false)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download page</button>
+                <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(true)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download album (ZIP)</button>
+              </div>}
+            </div>
           </div>
         </header>
-        {musicControlRef && <div ref={musicControlRef} className="flex min-h-12 shrink-0 items-center px-4 py-1" />}
+        {musicControlRef && <div ref={musicControlRef} className={presenting ? 'absolute left-4 top-[max(3.75rem,calc(env(safe-area-inset-top)+3.25rem))] z-30 flex min-h-12 items-center' : 'flex min-h-12 shrink-0 items-center px-4 py-1'} />}
 
         <div
-          className="relative min-h-0 flex-1 touch-pan-y overflow-hidden [container-type:size]"
+          className={presenting ? 'absolute inset-0 touch-pan-y overflow-hidden [container-type:size]' : 'relative min-h-0 flex-1 touch-pan-y overflow-hidden [container-type:size]'}
           onTouchStart={(event) => { const finger = event.touches[0]; touchStart.current = event.touches.length === 1 ? { x: finger.clientX, y: finger.clientY } : null; }}
           onTouchEnd={finishSwipe}
           onTouchCancel={() => { touchStart.current = null; }}
@@ -147,7 +255,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           })}
         </div>
 
-        <footer className="mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4">
+        <footer className={presenting ? 'absolute inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-lg items-center justify-between bg-linear-to-t from-black/75 to-transparent px-4 pb-2 pt-6' : 'mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'}>
           <button type="button" aria-label="Previous page" disabled={reader.index === 0} onClick={() => turn(-1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
@@ -156,8 +264,8 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         </footer>
-        {downloadStatus && <p role="status" className="px-4 pb-2 text-center text-xs text-white/75">{downloadStatus}</p>}
-        {pages.length > 0 && <GalleryComments key={commentThreadId} mediaId={commentThreadId} />}
+        {downloadStatus && <p role="status" className={presenting ? 'absolute inset-x-0 bottom-14 z-30 px-4 text-center text-xs text-white/75' : 'px-4 pb-2 text-center text-xs text-white/75'}>{downloadStatus}</p>}
+        {!presenting && pages.length > 0 && <GalleryComments key={commentThreadId} mediaId={commentThreadId} />}
       </div>
     </dialog>
   );
