@@ -38,15 +38,24 @@ export const metadata: Metadata = {
   description: "Official Wedding Invitation of Aimi & Zulhilmi",
   // Tambah bahagian icons di sini
   icons: {
-    icon: "/image/52.png", 
+    icon: "/image/52.png",
     shortcut: "/image/52.png",
     apple: "/image/52.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Aimi & Zul Wedding",
+  },
+  other: {
+    "apple-mobile-web-app-capable": "yes",
   },
 };
 
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({

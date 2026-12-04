@@ -15,8 +15,51 @@ type LockableOrientation = ScreenOrientation & {
   unlock?: () => void;
 };
 
+type FullscreenTarget = HTMLElement & {
+  webkitRequestFullscreen?: (options?: FullscreenOptions) => Promise<void> | void;
+  webkitRequestFullScreen?: () => Promise<void> | void;
+};
+
+type FullscreenDocument = Document & {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+
 function screenOrientation() {
   return screen.orientation as LockableOrientation | undefined;
+}
+
+function currentFullscreenElement() {
+  return document.fullscreenElement ?? (document as FullscreenDocument).webkitFullscreenElement ?? null;
+}
+
+function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches
+    || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+async function requestFullscreen(target: FullscreenTarget) {
+  if (target.requestFullscreen) {
+    await target.requestFullscreen({ navigationUI: 'hide' });
+    return true;
+  }
+  if (target.webkitRequestFullscreen) {
+    await target.webkitRequestFullscreen();
+    return true;
+  }
+  if (target.webkitRequestFullScreen) {
+    await target.webkitRequestFullScreen();
+    return true;
+  }
+  return false;
+}
+
+async function exitFullscreen() {
+  if (document.exitFullscreen) {
+    await document.exitFullscreen().catch(() => {});
+    return;
+  }
+  await Promise.resolve((document as FullscreenDocument).webkitExitFullscreen?.()).catch(() => {});
 }
 
 export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding Album', musicControlRef }: {
@@ -37,6 +80,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   const [idleKey, setIdleKey] = useState(0);
   const [presenting, setPresenting] = useState(false);
   const [rotateFallback, setRotateFallback] = useState(false);
+  const [fullscreenHint, setFullscreenHint] = useState(false);
   const downloadMenuId = useId();
   const page = pages[reader.index];
   const isBackCover = /^backcover$/i.test(page?.title ?? '');
@@ -73,18 +117,26 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
 
   useEffect(() => {
     function leavePresentation() {
-      if (document.fullscreenElement) return;
+      if (currentFullscreenElement()) {
+        setFullscreenHint(false);
+        return;
+      }
       setPresenting(false);
       setRotateFallback(false);
+      setFullscreenHint(false);
       screenOrientation()?.unlock?.();
     }
     document.addEventListener('fullscreenchange', leavePresentation);
-    return () => document.removeEventListener('fullscreenchange', leavePresentation);
+    document.addEventListener('webkitfullscreenchange', leavePresentation);
+    return () => {
+      document.removeEventListener('fullscreenchange', leavePresentation);
+      document.removeEventListener('webkitfullscreenchange', leavePresentation);
+    };
   }, []);
 
   useEffect(() => () => {
     screenOrientation()?.unlock?.();
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    if (currentFullscreenElement()) void exitFullscreen();
   }, []);
 
   useEffect(() => {
@@ -107,10 +159,28 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
 
   async function enterPresentation() {
     setPresenting(true);
+    setFullscreenHint(false);
+    let requested = false;
+    const root = document.documentElement as FullscreenTarget;
     try {
-      await dialogRef.current?.requestFullscreen({ navigationUI: 'hide' });
+      requested = await requestFullscreen(root);
     } catch {
-      // Keep the presentation layout even when the browser blocks fullscreen.
+      // Some browsers only allow the dialog itself to enter fullscreen.
+    }
+    if (!requested && dialogRef.current) {
+      try {
+        requested = await requestFullscreen(dialogRef.current as FullscreenTarget);
+      } catch {
+        // Keep the full-viewport presentation layout as the fallback.
+      }
+    }
+    if (!requested) {
+      if (window.matchMedia('(pointer: coarse)').matches && !isStandalone()) setFullscreenHint(true);
+      window.scrollTo(0, 1);
+    } else {
+      window.setTimeout(() => {
+        if (window.matchMedia('(pointer: coarse)').matches && !isStandalone() && !currentFullscreenElement()) setFullscreenHint(true);
+      }, 400);
     }
     if (!window.matchMedia('(pointer: coarse)').matches) return;
     const orientation = screenOrientation();
@@ -125,8 +195,9 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   async function exitPresentation() {
     setPresenting(false);
     setRotateFallback(false);
+    setFullscreenHint(false);
     screenOrientation()?.unlock?.();
-    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    if (currentFullscreenElement()) await exitFullscreen();
   }
 
   function togglePresentation() {
@@ -220,6 +291,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           </div>
         </header>
         {musicControlRef && <div ref={musicControlRef} className={presenting ? 'absolute left-4 top-[max(3.75rem,calc(env(safe-area-inset-top)+3.25rem))] z-30 flex min-h-12 items-center' : 'flex min-h-12 shrink-0 items-center px-4 py-1'} />}
+        {presenting && fullscreenHint && <p className="absolute inset-x-0 top-[max(6.5rem,calc(env(safe-area-inset-top)+6.25rem))] z-20 mx-auto w-fit rounded-full bg-black/55 px-3 py-1 text-center text-[11px] tracking-wide text-white/80 backdrop-blur-sm">Tip: add to Home Screen for true fullscreen.</p>}
 
         <div
           className={presenting ? 'absolute inset-0 touch-pan-y overflow-hidden [container-type:size]' : 'relative min-h-0 flex-1 touch-pan-y overflow-hidden [container-type:size]'}
