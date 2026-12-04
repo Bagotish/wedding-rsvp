@@ -310,7 +310,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
     >
       <div
         ref={shellRef}
-        className="relative flex h-full flex-col pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))]"
+        className={`relative flex h-full flex-col pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] ${presenting ? 'album-presentation-shell' : ''}`}
         style={rotateFallback ? ({
           position: 'fixed',
           left: '50%',
@@ -339,7 +339,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
               </div>}
             </div>
           </div>
-          {musicControlRef && <div ref={musicControlRef} className={presenting ? `pointer-events-auto flex min-h-12 items-center ${rotateFallback ? '' : 'portrait:absolute portrait:left-3 portrait:top-full portrait:mt-1'}` : 'col-span-full flex min-h-12 items-center border-t border-white/10 py-1'} />}
+          {musicControlRef && <div ref={musicControlRef} className={presenting ? 'album-presentation-music pointer-events-auto flex min-h-12 items-center' : 'col-span-full flex min-h-12 items-center border-t border-white/10 py-1'} />}
         </header>
         {presenting && fullscreenHint && <p className={`absolute inset-x-0 top-[max(6.5rem,calc(env(safe-area-inset-top)+6.25rem))] z-20 mx-auto w-fit rounded-full bg-black/55 px-3 py-1 text-center text-[11px] tracking-wide text-white/80 backdrop-blur-sm transition-opacity duration-300 ${chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>Tip: add to Home Screen for true fullscreen.</p>}
 

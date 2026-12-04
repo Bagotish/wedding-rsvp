@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+.album-presentation-shell {
+  container: album-presentation / size;
+}
+
+/* Use the actual album dimensions, including the CSS landscape fallback. */
+@container album-presentation (max-aspect-ratio: 1/1) {
+  .album-presentation-music {
+    position: absolute;
+    left: 0.75rem;
+    top: 100%;
+    margin-top: 0.25rem;
+  }
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
