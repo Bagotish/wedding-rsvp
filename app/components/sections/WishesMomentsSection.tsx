@@ -199,6 +199,8 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
     ? `https://drive.google.com/uc?export=download&id=${driveFileId}`
     : item.src.startsWith('/') ? item.src : null;
   const [muted, setMuted] = useState(false);
+  const [showPlayerActions, setShowPlayerActions] = useState(false);
+  const playerActionsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [driveFailed, setDriveFailed] = useState(false);
   const [useDrive, setUseDrive] = useState(false);
   const drivePreview = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/preview` : undefined;
@@ -210,10 +212,21 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
     return () => dialog?.close();
   }, []);
 
+  useEffect(() => () => {
+    if (playerActionsTimer.current !== null) clearTimeout(playerActionsTimer.current);
+  }, []);
+
+  function revealPlayerActions() {
+    setShowPlayerActions(true);
+    if (playerActionsTimer.current !== null) clearTimeout(playerActionsTimer.current);
+    playerActionsTimer.current = setTimeout(() => setShowPlayerActions(false), 3000);
+  }
+
   function startFilm(film: GalleryMediaItem) {
     setUseDrive(false);
     setDriveFailed(false);
     setMuted(false);
+    setShowPlayerActions(false);
     setPlayingItem(film);
   }
 
@@ -268,6 +281,8 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
                 autoPlay
                 playsInline
                 muted={muted}
+                onPointerDown={revealPlayerActions}
+                onKeyDown={revealPlayerActions}
                 onError={() => {
                   if (!useDrive && driveFileId) openDrivePlayer();
                   else if (driveFileId) setDriveFailed(true);
@@ -299,8 +314,8 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
               </div>
             </>
           )}
-          {mode === 'playing' && !useDrive && item.category === 'video' && (
-            <div className="absolute right-2 top-2 z-10 flex gap-2">
+          {mode === 'playing' && !useDrive && item.category === 'video' && showPlayerActions && (
+            <div onPointerDown={revealPlayerActions} onKeyDown={revealPlayerActions} className="absolute right-2 top-2 z-10 flex gap-2">
               <button type="button" onClick={toggleMute} aria-label={muted ? 'Unmute film' : 'Mute film'} className="grid size-11 place-items-center rounded-full bg-black/70 text-white"><Volume2 size={19} aria-hidden="true" className={muted ? 'opacity-40' : ''} /></button>
               {driveFileId && <button type="button" onClick={openDrivePlayer} className="rounded-full bg-black/70 px-3 text-xs font-semibold text-white">Drive player</button>}
             </div>
