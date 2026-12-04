@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import type { GuestEntry } from '../types/wedding';
+import { GalleryImage } from './GalleryImage';
 
 interface ModalsProps {
   selectedItem: GuestEntry | null;
@@ -76,9 +77,10 @@ export function Modals({
             >
               <div className="relative bg-[#F3EFE9] overflow-hidden shadow-inner border border-black/5 rounded-sm">
                 {selectedItem.image_url && (
-                  <img
+                  <GalleryImage
                     src={selectedItem.image_url}
                     alt="Polaroid"
+                    watermark={{ compact: true }}
                     className="w-full h-auto block object-contain"
                   />
                 )}
@@ -301,13 +303,18 @@ export function Modals({
           className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-white/40 backdrop-blur-sm transition-all duration-500"
           onClick={onCloseImage}
         >
-          <motion.img
+          <motion.div
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            src={selectedImage}
-            alt="Preview"
-            className="max-w-[90%] max-h-[90%] object-contain rounded-lg"
-          />
+            className="relative grid h-[75dvh] w-[min(90vw,52rem)] place-items-center rounded-lg"
+          >
+            <GalleryImage
+              src={selectedImage}
+              alt="Preview"
+              watermark={{ positionClass: 'bottom-3 right-3' }}
+              className="block max-h-full max-w-full rounded-lg object-contain"
+            />
+          </motion.div>
         </div>
       )}
     </>

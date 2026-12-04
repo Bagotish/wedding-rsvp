@@ -87,6 +87,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   const page = pages[reader.index];
   const isBackCover = /^backcover$/i.test(page?.title ?? '');
   const pageLabel = reader.index === 0 ? 'Cover' : isBackCover ? 'Back cover' : `Page ${reader.index} / ${pages.length - 1}`;
+  const showWatermark = (reader.index > 0 && reader.index < pages.length - 1) || (pages.length === 2 && reader.index === 1);
   const forward = reader.from !== null && reader.index > reader.from;
   const turningPage = reader.from === null ? undefined : forward ? pages[reader.from] : page;
   const stillPage = reader.from !== null && !forward ? pages[reader.from] : page;
@@ -340,7 +341,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
                   onAnimationComplete={flipping ? () => setReader((current) => ({ ...current, from: null })) : undefined}
                   className="relative min-h-10 min-w-10 origin-left bg-[#24211e] [backface-visibility:hidden]"
                 >
-                  <GalleryImage src={artwork.src} alt={artwork.id === page?.id ? `${title}: ${pageLabel}` : ''} className="block h-auto max-h-[100cqh] w-auto max-w-[100cqw] object-contain" />
+                  <GalleryImage src={artwork.src} alt={artwork.id === page?.id ? `${title}: ${pageLabel}` : ''} watermark={showWatermark} className="block h-auto max-h-[100cqh] w-auto max-w-[100cqw] object-contain" />
                   {turningPage && (
                     <motion.span
                       aria-hidden="true"

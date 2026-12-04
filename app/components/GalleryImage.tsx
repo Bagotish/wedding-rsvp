@@ -2,6 +2,13 @@
 
 import { useState } from 'react';
 import { MotionWeddingImage } from './WeddingImage';
+import { MediaWatermark } from './MediaWatermark';
+
+type WatermarkOptions = {
+  compact?: boolean;
+  tone?: 'dark' | 'light';
+  positionClass?: string;
+};
 
 export function GalleryImageLoader() {
   return (
@@ -11,13 +18,14 @@ export function GalleryImageLoader() {
   );
 }
 
-export function GalleryImage({ src, alt, className, loading, fallbackSrc, showError = true }: {
+export function GalleryImage({ src, alt, className, loading, fallbackSrc, showError = true, watermark }: {
   src: string;
   alt: string;
   className: string;
   loading?: 'lazy' | 'eager';
   fallbackSrc?: string;
   showError?: boolean;
+  watermark?: boolean | WatermarkOptions;
 }) {
   const [loaded, setLoaded] = useState<string>();
   const [failed, setFailed] = useState<Record<string, boolean>>({});
@@ -28,7 +36,11 @@ export function GalleryImage({ src, alt, className, loading, fallbackSrc, showEr
   return (
     <>
       {!ready && !error && <GalleryImageLoader />}
-      {error && showError && <span className="pointer-events-none absolute inset-0 grid place-items-center px-2 text-center text-xs">Gambar tak dapat dimuatkan.</span>}
+      {error && showError && (
+        <span className="pointer-events-none absolute inset-0 grid place-items-center">
+          <MotionWeddingImage src="/image/93.png" alt="Gambar tak dapat dimuatkan" width={833} height={637} className="h-auto w-10 opacity-60 sm:w-12" />
+        </span>
+      )}
       <img
         key={url}
         src={url}
@@ -38,6 +50,7 @@ export function GalleryImage({ src, alt, className, loading, fallbackSrc, showEr
         onError={() => setFailed((current) => ({ ...current, [url]: true }))}
         className={`${className} transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
       />
+      {ready && watermark && <MediaWatermark {...(typeof watermark === 'object' ? watermark : {})} />}
     </>
   );
 }

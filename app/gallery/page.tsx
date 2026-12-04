@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Camera, Film, Image as ImageIcon, Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { GalleryVideo } from '../components/GalleryVideo';
+import { GalleryImage } from '../components/GalleryImage';
 import {
   POST_WEDDING_MEDIA,
   isGalleryVideo,
@@ -230,9 +231,10 @@ export default function GalleryPage() {
                 {isGalleryVideo(item) ? (
                   <>
                     {item.thumbnail ? (
-                      <img
+                      <GalleryImage
                         src={item.thumbnail}
                         alt={item.title || 'Wedding video'}
+                        watermark={{ compact: true, positionClass: 'bottom-4 right-4' }}
                         className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                       />
                     ) : null}
@@ -243,10 +245,11 @@ export default function GalleryPage() {
                     </div>
                   </>
                 ) : (
-                  <img
+                  <GalleryImage
                     src={item.src}
                     alt={item.title || item.category}
                     loading="lazy"
+                    watermark={{ compact: true, positionClass: 'bottom-4 right-4' }}
                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                   />
                 )}
@@ -322,14 +325,15 @@ export default function GalleryPage() {
                 </div>
               </div>
 
-              <div className="relative rounded-2xl overflow-hidden bg-black/5 flex items-center justify-center max-h-[75vh]">
+              <div className="relative flex h-[70dvh] w-full items-center justify-center overflow-hidden rounded-2xl bg-black/5 max-h-[75vh]">
                 {isGalleryVideo(selectedItem) ? (
                   <GalleryVideo key={selectedItem.id} item={selectedItem} className="aspect-video max-h-[70vh] w-full bg-black object-contain" />
                 ) : (
-                  <img
+                  <GalleryImage
                     src={selectedItem.src}
                     alt={selectedItem.title || 'Wedding photo'}
-                    className="max-h-[70vh] w-auto object-contain"
+                    watermark={{ tone: 'light', positionClass: 'bottom-4 right-4' }}
+                    className="max-h-full max-w-full object-contain"
                   />
                 )}
               </div>

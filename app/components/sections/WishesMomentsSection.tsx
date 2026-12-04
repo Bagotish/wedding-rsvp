@@ -9,6 +9,7 @@ import { MotionWeddingImage } from '../WeddingImage';
 import { WeddingAlbum } from '../WeddingAlbum';
 import { AlbumThumbnail } from '../AlbumThumbnail';
 import { GalleryImage } from '../GalleryImage';
+import { MediaWatermark } from '../MediaWatermark';
 import { getDriveVideoId } from '../GalleryVideo';
 import { GalleryComments } from '../GalleryComments';
 import { FilmPreview } from '../FilmPreview';
@@ -171,7 +172,7 @@ function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloa
             const dx = end.clientX - start.x;
             if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(end.clientY - start.y)) (dx < 0 ? onNext : onPrevious)?.();
           }}>
-          <GalleryImage src={item.src} alt={item.caption || `${item.category} photo`} className="absolute inset-0 h-full w-full object-contain" />
+          <GalleryImage src={item.src} alt={item.caption || `${item.category} photo`} watermark={{ positionClass: 'bottom-4 right-4' }} className="absolute inset-0 h-full w-full object-contain" />
         </div>
         {position && <div className="mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4">
           <button type="button" aria-label="Previous photo" disabled={!onPrevious} onClick={onPrevious} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30"><ChevronLeft size={22} aria-hidden="true" /></button>
@@ -330,6 +331,7 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
               </div>
             </>
           )}
+          {mode === 'playing' && <MediaWatermark tone="light" positionClass="bottom-3 right-3" />}
           {mode === 'playing' && !useDrive && item.category === 'video' && showPlayerActions && (
             <div onPointerDown={revealPlayerActions} onKeyDown={revealPlayerActions} className="absolute right-2 top-2 z-10 flex gap-2">
               <button type="button" onClick={toggleMute} aria-label={muted ? 'Unmute film' : 'Mute film'} className="grid size-11 place-items-center rounded-full bg-black/70 text-white"><Volume2 size={19} aria-hidden="true" className={muted ? 'opacity-40' : ''} /></button>
@@ -683,11 +685,11 @@ export function WishesMomentsSection({
                         onClick={() => onSelectMoment(item)}
                       >
                         {item.image_url ? (
-                          <img
+                          <GalleryImage
                             src={item.image_url}
                             alt=""
                             loading="lazy"
-                            decoding="async"
+                            watermark={{ compact: true }}
                             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                           />
                         ) : (
@@ -746,7 +748,7 @@ export function WishesMomentsSection({
                         const photoCount = session.items.length - videoCount;
                         return (
                           <button key={id} type="button" ref={(element) => { if (element) sessionCards.current.set(id, element); else sessionCards.current.delete(id); }} onClick={() => setSessionId(id)} className="group relative isolate aspect-4/5 overflow-hidden rounded-2xl bg-[#4A443F] text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#756453]">
-                             {coverSrc && <GalleryImage src={coverSrc} fallbackSrc={cover?.src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+                             {coverSrc && <GalleryImage src={coverSrc} fallbackSrc={cover?.src} alt="" loading="lazy" watermark={{ compact: true, positionClass: 'bottom-12 right-2' }} className="absolute inset-0 h-full w-full object-cover" />}
                             <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/60 to-transparent px-3 pb-3 pt-9">
                               <span>
                                 <span className="block text-sm font-semibold">{session.name}</span>
@@ -777,6 +779,7 @@ export function WishesMomentsSection({
                                    ? <img src={cover.thumbnail} alt="" className="absolute inset-0 h-full w-full object-cover" />
                                   : <div aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-[#6B5847] to-[#211C18]" />}
                                 {featuredPreview && <FilmPreview src={featuredPreview} />}
+                                 <MediaWatermark tone="light" positionClass="top-4 right-4" />
                                  <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#211C18] via-[#211C18]/45 to-transparent" />
                                  <button type="button" aria-label="Open wedding film details" onClick={() => onSelectGalleryMedia(cover)} className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white" />
                                  <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4 sm:p-5">
@@ -817,7 +820,7 @@ export function WishesMomentsSection({
                                 return next;
                               });
                             }} className={`group h-full w-full overflow-hidden rounded-[24px] border bg-[#F3EFE9] ${selected ? 'border-[#756453] ring-2 ring-[#756453]' : 'border-white'}`}>
-                               {thumbnail && <GalleryImage src={thumbnail} fallbackSrc={video ? sessionPoster : item.src} showError={!video} alt="" loading="lazy" className="h-full w-full object-cover group-hover:scale-105" />}
+                               {thumbnail && <GalleryImage src={thumbnail} fallbackSrc={video ? sessionPoster : item.src} showError={!video} alt="" loading="lazy" watermark={{ compact: true }} className="h-full w-full object-cover group-hover:scale-105" />}
                               {video && <span className="pointer-events-none absolute bottom-3 left-3 z-20 grid size-10 place-items-center rounded-full bg-black/75 text-white"><Play size={16} fill="currentColor" aria-hidden="true" /></span>}
                               {selecting && <span className={`absolute right-2 top-2 grid size-7 place-items-center rounded-full border border-white ${selected ? 'bg-[#4A443F] text-white' : 'bg-black/30'}`}>{selected && <Check size={17} aria-hidden="true" />}</span>}
                             </button>
@@ -830,7 +833,7 @@ export function WishesMomentsSection({
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="wedding-album-title">
                        <button type="button" onClick={() => { onWeddingAlbumChange(true); setAlbumOpen(true); }} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
                         <span className="relative aspect-5/4 w-[46%] shrink-0 overflow-hidden rounded-md bg-[#D6C7B5]">
-                          <GalleryImage src="/gallery/wedding-album-page-01.jpg" alt="" loading="lazy" className="h-full w-full object-cover" />
+                          <GalleryImage src="/gallery/wedding-album-page-01.jpg" alt="" loading="lazy" watermark={{ compact: true }} className="h-full w-full object-cover" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span id="wedding-album-title" className="block font-serif text-2xl leading-tight sm:text-3xl">Wedding Album</span>
@@ -855,6 +858,7 @@ export function WishesMomentsSection({
                           return (
                             <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
                               <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? photos : undefined} maxSlides={featuredIds?.length} interval={3600 + index * 550} />
+                              <MediaWatermark compact tone="light" positionClass="bottom-14 right-3" />
                               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent p-3 pt-12 sm:p-4 sm:pt-14">
                                 <span>
                                   <span className="block text-base font-semibold sm:text-xl">{label}</span>
@@ -872,7 +876,7 @@ export function WishesMomentsSection({
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="photobooth-album-title">
                       <button type="button" onClick={() => setPhotoboothAlbumOpen(true)} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
                         <span className="relative aspect-6250/4419 w-[46%] shrink-0 overflow-hidden rounded-md">
-                          <GalleryImage src={photoboothCover.thumbnail || photoboothCover.src} fallbackSrc={photoboothCover.src} alt="" loading="lazy" className="h-full w-full object-contain" />
+                          <GalleryImage src={photoboothCover.thumbnail || photoboothCover.src} fallbackSrc={photoboothCover.src} alt="" loading="lazy" watermark={{ compact: true }} className="h-full w-full object-contain" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span id="photobooth-album-title" className="block font-serif text-2xl leading-tight sm:text-3xl">Photobooth Album</span>
