@@ -18,22 +18,23 @@ export function GalleryImageLoader() {
   );
 }
 
-export function GalleryImage({ src, alt, className, loading, fallbackSrc, showError = true, watermark }: {
+export function GalleryImage({ src, alt, className = '', loading, fallbackSrc, showError = true, watermark, fitToFrame = false }: {
   src: string;
   alt: string;
-  className: string;
+  className?: string;
   loading?: 'lazy' | 'eager';
   fallbackSrc?: string;
   showError?: boolean;
   watermark?: boolean | WatermarkOptions;
+  fitToFrame?: boolean;
 }) {
   const [loaded, setLoaded] = useState<string>();
   const [failed, setFailed] = useState<Record<string, boolean>>({});
   const url = failed[src] && fallbackSrc ? fallbackSrc : src;
-  const ready = loaded === url;
   const error = failed[url];
+  const ready = loaded === url && !error;
 
-  return (
+  const image = (
     <>
       {!ready && !error && <GalleryImageLoader />}
       {error && showError && (
@@ -48,9 +49,19 @@ export function GalleryImage({ src, alt, className, loading, fallbackSrc, showEr
         loading={loading}
         onLoad={() => setLoaded(url)}
         onError={() => setFailed((current) => ({ ...current, [url]: true }))}
-        className={`${className} transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
+        className={`${fitToFrame ? 'block h-auto w-auto max-h-[100cqh] max-w-[100cqw] object-contain ' : ''}${className} transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
       />
       {ready && watermark && <MediaWatermark {...(typeof watermark === 'object' ? watermark : {})} />}
     </>
   );
+  if (fitToFrame) {
+    return (
+      <span className="absolute inset-0 grid place-items-center overflow-hidden [container-type:size]">
+        <span className={`relative block max-h-full max-w-full overflow-hidden ${ready ? 'min-h-0 min-w-0' : 'min-h-12 min-w-12'}`}>
+          {image}
+        </span>
+      </span>
+    );
+  }
+  return image;
 }

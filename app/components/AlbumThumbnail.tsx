@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Images } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
 import { GalleryImageLoader } from './GalleryImage';
+import { MediaWatermark } from './MediaWatermark';
 
 function samplePhotos(photos: GalleryMediaItem[], maxSlides: number) {
   const count = Math.min(maxSlides, photos.length);
@@ -97,6 +98,7 @@ export function AlbumThumbnail({ photos, fallbackPhotos = [], interval = 4200, m
           />
         )}
       </AnimatePresence>
+      {current && hasLoaded && <MediaWatermark compact />}
       {!current && <Images size={32} strokeWidth={1.3} className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 text-white/65" />}
     </span>
   );

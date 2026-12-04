@@ -332,8 +332,8 @@ export default function GalleryPage() {
                   <GalleryImage
                     src={selectedItem.src}
                     alt={selectedItem.title || 'Wedding photo'}
-                    watermark={{ tone: 'light', positionClass: 'bottom-4 right-4' }}
-                    className="max-h-full max-w-full object-contain"
+                    watermark
+                    fitToFrame
                   />
                 )}
               </div>

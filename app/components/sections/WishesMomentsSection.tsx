@@ -172,7 +172,7 @@ function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloa
             const dx = end.clientX - start.x;
             if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(end.clientY - start.y)) (dx < 0 ? onNext : onPrevious)?.();
           }}>
-          <GalleryImage src={item.src} alt={item.caption || `${item.category} photo`} watermark={{ positionClass: 'bottom-4 right-4' }} className="absolute inset-0 h-full w-full object-contain" />
+          <GalleryImage src={item.src} alt={item.caption || `${item.category} photo`} watermark fitToFrame />
         </div>
         {position && <div className="mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4">
           <button type="button" aria-label="Previous photo" disabled={!onPrevious} onClick={onPrevious} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30"><ChevronLeft size={22} aria-hidden="true" /></button>
@@ -748,8 +748,8 @@ export function WishesMomentsSection({
                         const photoCount = session.items.length - videoCount;
                         return (
                           <button key={id} type="button" ref={(element) => { if (element) sessionCards.current.set(id, element); else sessionCards.current.delete(id); }} onClick={() => setSessionId(id)} className="group relative isolate aspect-4/5 overflow-hidden rounded-2xl bg-[#4A443F] text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#756453]">
-                             {coverSrc && <GalleryImage src={coverSrc} fallbackSrc={cover?.src} alt="" loading="lazy" watermark={{ compact: true, positionClass: 'bottom-12 right-2' }} className="absolute inset-0 h-full w-full object-cover" />}
-                            <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/60 to-transparent px-3 pb-3 pt-9">
+                              {coverSrc && <GalleryImage src={coverSrc} fallbackSrc={cover?.src} alt="" loading="lazy" watermark={{ compact: true }} className="absolute inset-0 h-full w-full object-cover" />}
+                            <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/60 to-transparent pb-3 pl-3 pr-12 pt-9">
                               <span>
                                 <span className="block text-sm font-semibold">{session.name}</span>
                                 <span className="block text-xs text-white/80">{photoCount} {photoCount === 1 ? 'photo' : 'photos'}{videoCount ? ` · ${videoCount} ${videoCount === 1 ? 'video' : 'videos'}` : ''}</span>
@@ -833,7 +833,7 @@ export function WishesMomentsSection({
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="wedding-album-title">
                        <button type="button" onClick={() => { onWeddingAlbumChange(true); setAlbumOpen(true); }} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
                         <span className="relative aspect-5/4 w-[46%] shrink-0 overflow-hidden rounded-md bg-[#D6C7B5]">
-                          <GalleryImage src="/gallery/wedding-album-page-01.jpg" alt="" loading="lazy" watermark={{ compact: true }} className="h-full w-full object-cover" />
+                          <GalleryImage src="/gallery/wedding-album-page-01.jpg" alt="" loading="lazy" className="h-full w-full object-cover" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span id="wedding-album-title" className="block font-serif text-2xl leading-tight sm:text-3xl">Wedding Album</span>
@@ -858,8 +858,7 @@ export function WishesMomentsSection({
                           return (
                             <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
                               <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? photos : undefined} maxSlides={featuredIds?.length} interval={3600 + index * 550} />
-                              <MediaWatermark compact tone="light" positionClass="bottom-14 right-3" />
-                              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent p-3 pt-12 sm:p-4 sm:pt-14">
+                              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent pb-3 pl-3 pr-12 pt-12 sm:pb-4 sm:pl-4 sm:pt-14">
                                 <span>
                                   <span className="block text-base font-semibold sm:text-xl">{label}</span>
                                   <span className="block text-[11px] text-white/80">{items.length ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}${videoCount ? ` · ${videoCount} ${videoCount === 1 ? 'video' : 'videos'}` : ''}` : 'Photo album'}</span>
@@ -876,7 +875,7 @@ export function WishesMomentsSection({
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="photobooth-album-title">
                       <button type="button" onClick={() => setPhotoboothAlbumOpen(true)} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
                         <span className="relative aspect-6250/4419 w-[46%] shrink-0 overflow-hidden rounded-md">
-                          <GalleryImage src={photoboothCover.thumbnail || photoboothCover.src} fallbackSrc={photoboothCover.src} alt="" loading="lazy" watermark={{ compact: true }} className="h-full w-full object-contain" />
+                          <GalleryImage src={photoboothCover.thumbnail || photoboothCover.src} fallbackSrc={photoboothCover.src} alt="" loading="lazy" fitToFrame />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span id="photobooth-album-title" className="block font-serif text-2xl leading-tight sm:text-3xl">Photobooth Album</span>

@@ -7,7 +7,7 @@ export function MediaWatermark({ compact = false, tone = 'light', className = ''
   positionClass?: string;
 }) {
   return (
-    <span aria-hidden="true" className={`pointer-events-none absolute z-20 ${positionClass ?? 'bottom-3 right-3'} ${className}`}>
+    <span aria-hidden="true" className={`pointer-events-none absolute z-20 max-w-[18%] ${positionClass ?? 'bottom-[min(3%,0.75rem)] right-[min(3%,0.75rem)]'} ${className}`}>
       <Image
         src="/image/93.png"
         alt=""

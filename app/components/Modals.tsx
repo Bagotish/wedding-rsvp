@@ -311,8 +311,9 @@ export function Modals({
             <GalleryImage
               src={selectedImage}
               alt="Preview"
-              watermark={{ positionClass: 'bottom-3 right-3' }}
-              className="block max-h-full max-w-full rounded-lg object-contain"
+              watermark
+              fitToFrame
+              className="rounded-lg"
             />
           </motion.div>
         </div>
