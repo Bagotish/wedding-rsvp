@@ -81,6 +81,8 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   const [idleKey, setIdleKey] = useState(0);
   const [presenting, setPresenting] = useState(false);
   const presentingRef = useRef(false);
+  const [chromeVisible, setChromeVisible] = useState(true);
+  const chromeTimer = useRef(0);
   const [rotateFallback, setRotateFallback] = useState(false);
   const [fullscreenHint, setFullscreenHint] = useState(false);
   const downloadMenuId = useId();
@@ -159,7 +161,24 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
 
   function noteInteraction() {
     setIdleKey((key) => key + 1);
+    if (presentingRef.current) showChrome();
   }
+
+  function showChrome() {
+    setChromeVisible(true);
+    window.clearTimeout(chromeTimer.current);
+    chromeTimer.current = window.setTimeout(() => setChromeVisible(false), 2600);
+  }
+
+  useEffect(() => {
+    window.clearTimeout(chromeTimer.current);
+    if (!presenting) {
+      setChromeVisible(true);
+      return;
+    }
+    showChrome();
+    return () => window.clearTimeout(chromeTimer.current);
+  }, [presenting]);
 
   async function tryFullscreen(target: FullscreenTarget | null, timeout = 1000) {
     if (!target) return false;
@@ -278,6 +297,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
         }, 0);
       }}
       onPointerDown={noteInteraction}
+      onPointerMove={() => { if (presentingRef.current) showChrome(); }}
       onWheel={noteInteraction}
       onKeyDown={(event) => {
         noteInteraction();
@@ -300,7 +320,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           transform: 'translate(-50%, -50%) rotate(90deg)',
         } satisfies CSSProperties) : undefined}
       >
-        <header className={presenting ? 'absolute inset-x-0 top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-linear-to-b from-black/75 to-transparent px-4 pb-4' : 'grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 px-4 pb-2'}>
+        <header className={`${presenting ? 'absolute inset-x-0 top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-linear-to-b from-black/75 to-transparent px-4 pb-4' : 'grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 px-4 pb-2'} transition-opacity duration-300 ${presenting && !chromeVisible ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
           <button type="button" onClick={onClose} aria-label="Close album" className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
             <X size={22} aria-hidden="true" />
           </button>
@@ -320,8 +340,8 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
             </div>
           </div>
         </header>
-        {musicControlRef && <div ref={musicControlRef} className={presenting ? 'absolute left-4 top-[max(3.75rem,calc(env(safe-area-inset-top)+3.25rem))] z-30 flex min-h-12 items-center' : 'flex min-h-12 shrink-0 items-center px-4 py-1'} />}
-        {presenting && fullscreenHint && <p className="absolute inset-x-0 top-[max(6.5rem,calc(env(safe-area-inset-top)+6.25rem))] z-20 mx-auto w-fit rounded-full bg-black/55 px-3 py-1 text-center text-[11px] tracking-wide text-white/80 backdrop-blur-sm">Tip: add to Home Screen for true fullscreen.</p>}
+        {musicControlRef && <div ref={musicControlRef} className={presenting ? `absolute bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] left-4 z-30 flex min-h-12 items-center transition-opacity duration-300 ${chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}` : 'flex min-h-12 shrink-0 items-center px-4 py-1'} />}
+        {presenting && fullscreenHint && <p className={`absolute inset-x-0 top-[max(6.5rem,calc(env(safe-area-inset-top)+6.25rem))] z-20 mx-auto w-fit rounded-full bg-black/55 px-3 py-1 text-center text-[11px] tracking-wide text-white/80 backdrop-blur-sm transition-opacity duration-300 ${chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>Tip: add to Home Screen for true fullscreen.</p>}
 
         <div
           className={presenting ? 'absolute inset-0 touch-pan-y overflow-hidden [container-type:size]' : 'relative min-h-0 flex-1 touch-pan-y overflow-hidden [container-type:size]'}
@@ -357,7 +377,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           })}
         </div>
 
-        <footer className={presenting ? 'absolute inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-lg items-center justify-between bg-linear-to-t from-black/75 to-transparent px-4 pb-2 pt-6' : 'mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'}>
+        <footer className={`${presenting ? 'absolute inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-lg items-center justify-between bg-linear-to-t from-black/75 to-transparent px-4 pb-2 pt-6' : 'mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'} transition-opacity duration-300 ${presenting && !chromeVisible ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
           <button type="button" aria-label="Previous page" disabled={reader.index === 0} onClick={() => turn(-1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
