@@ -194,10 +194,7 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
   const mode = playingItem ? 'playing' : 'poster';
   const { preview, runtime } = getFilmRuntime(item);
   const driveFileId = getDriveVideoId(item.src);
-  const driveViewUrl = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
-  const downloadUrl = driveFileId
-    ? `https://drive.google.com/uc?export=download&id=${driveFileId}`
-    : item.src.startsWith('/') ? item.src : null;
+  const driveViewUrl = item.category !== 'video' && driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
   const [muted, setMuted] = useState(false);
   const [showPlayerActions, setShowPlayerActions] = useState(false);
   const playerActionsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -235,6 +232,15 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
     setDriveFailed(false);
   }
 
+  const canGoBackToDetails = mode === 'playing' && detailItem.category === 'video';
+
+  function goBackToDetails() {
+    setPlayingItem(null);
+    setShowPlayerActions(false);
+    if (playerActionsTimer.current !== null) clearTimeout(playerActionsTimer.current);
+    dialogRef.current?.querySelector('[data-film-scroll]')?.scrollTo({ top: 0 });
+  }
+
   function toggleMute() {
     const player = videoRef.current;
     if (!player) return;
@@ -246,26 +252,22 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onCancel={(event) => { event.preventDefault(); if (canGoBackToDetails) goBackToDetails(); else onClose(); }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[#1D1916] p-0 text-[#F6F1EA] backdrop:bg-[#1D1916]"
     >
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.28 }}
+        data-film-scroll
         className="relative h-full overflow-y-auto overscroll-contain"
       >
         <header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 bg-[#1D1916] px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-          <button type="button" onClick={onClose} aria-label="Close film" className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
-            <X size={22} aria-hidden="true" />
+          <button type="button" onClick={canGoBackToDetails ? goBackToDetails : onClose} aria-label={canGoBackToDetails ? 'Back to film details' : 'Close film'} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
+            {canGoBackToDetails ? <ArrowLeft size={22} aria-hidden="true" /> : <X size={22} aria-hidden="true" />}
           </button>
           <h2 id={titleId} className="text-sm font-medium">{item.category === 'video' ? 'Wedding Films' : 'Photobooth'}</h2>
-          <div className="flex items-center justify-self-end">
-          {driveViewUrl && <a href={driveViewUrl} target="_blank" rel="noopener noreferrer" aria-label="Open in Google Drive (new tab)" className="grid size-11 shrink-0 place-items-center rounded-full text-white/90 hover:bg-white/10 focus-visible:outline-2"><ExternalLink size={19} aria-hidden="true" /></a>}
-          {item.category === 'video' && downloadUrl && (
-            <a href={downloadUrl} target={driveFileId ? '_blank' : undefined} rel={driveFileId ? 'noopener noreferrer' : undefined} download={driveFileId ? undefined : true} aria-label="Download video" className="grid size-11 shrink-0 place-items-center rounded-full text-white/90 hover:bg-white/10 focus-visible:outline-2"><Download size={19} aria-hidden="true" /></a>
-          )}
-          </div>
+          {driveViewUrl && <a href={driveViewUrl} target="_blank" rel="noopener noreferrer" aria-label="Open in Google Drive (new tab)" className="grid size-11 shrink-0 place-items-center justify-self-end rounded-full text-white/90 hover:bg-white/10 focus-visible:outline-2"><ExternalLink size={19} aria-hidden="true" /></a>}
         </header>
 
         <div className={mode === 'playing' ? 'relative mx-auto aspect-video max-h-[75dvh] w-full overflow-hidden bg-black' : 'relative isolate mx-auto my-3 flex min-h-[min(36rem,75dvh)] max-w-6xl flex-col justify-end overflow-hidden rounded-xl border border-white/15 bg-[#211C18] sm:my-6 sm:min-h-[min(38rem,78dvh)] sm:w-[calc(100%-3rem)] sm:justify-center'}>
