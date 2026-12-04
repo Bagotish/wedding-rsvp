@@ -325,7 +325,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
             <X size={22} aria-hidden="true" />
           </button>
           <h2 id={titleId} className={presenting ? `sr-only text-sm font-medium lg:not-sr-only lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:rounded-full lg:bg-black/55 lg:px-3 lg:py-1 lg:transition-opacity lg:duration-300 ${chromeVisible || showDownloads ? '' : 'opacity-0'}` : 'text-sm font-medium'}>{title}</h2>
-          <div className={presenting ? `absolute right-3 top-full z-20 flex items-center rounded-lg bg-black/55 transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 sm:top-[max(0.25rem,env(safe-area-inset-top))] ${chromeVisible || showDownloads ? 'pointer-events-auto' : 'opacity-0'}` : 'relative z-20 flex items-center justify-self-end'}>
+          <div className={presenting ? `absolute right-3 top-[max(0.25rem,env(safe-area-inset-top))] z-20 flex items-center rounded-lg bg-black/55 transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 ${chromeVisible || showDownloads ? 'pointer-events-auto' : 'opacity-0'}` : 'relative z-20 flex items-center justify-self-end'}>
             <button type="button" aria-label={presenting ? 'Exit presentation mode' : 'Presentation mode'} aria-pressed={presenting} onClick={togglePresentation} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
               <Presentation size={20} aria-hidden="true" />
             </button>
@@ -339,7 +339,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
               </div>}
             </div>
           </div>
-          {musicControlRef && <div ref={musicControlRef} className={presenting ? 'pointer-events-auto flex min-h-12 items-center' : 'col-span-full flex min-h-12 items-center border-t border-white/10 py-1'} />}
+          {musicControlRef && <div ref={musicControlRef} className={presenting ? `pointer-events-auto flex min-h-12 items-center ${rotateFallback ? '' : 'portrait:absolute portrait:left-3 portrait:top-full portrait:mt-1'}` : 'col-span-full flex min-h-12 items-center border-t border-white/10 py-1'} />}
         </header>
         {presenting && fullscreenHint && <p className={`absolute inset-x-0 top-[max(6.5rem,calc(env(safe-area-inset-top)+6.25rem))] z-20 mx-auto w-fit rounded-full bg-black/55 px-3 py-1 text-center text-[11px] tracking-wide text-white/80 backdrop-blur-sm transition-opacity duration-300 ${chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>Tip: add to Home Screen for true fullscreen.</p>}
 
