@@ -1,4 +1,5 @@
--- Keep existing comments when switching from per-page to per-album threads.
+-- Keep existing comments when switching from per-page or per-photo threads
+-- to one thread per album and one thread per Photobooth session.
 UPDATE public.gallery_comments
 SET media_id = 'wedding-album'
 WHERE starts_with(media_id, 'drive-album-');

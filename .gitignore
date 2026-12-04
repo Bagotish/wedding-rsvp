@@ -33,6 +33,9 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# Local originals and state for one-off gallery migration
+/.migration-cache/
+
 # vercel
 .vercel
 

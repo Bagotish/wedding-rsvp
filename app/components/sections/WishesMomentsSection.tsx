@@ -2,15 +2,14 @@
 
 import { useState, useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Maximize, Minimize, Play, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Play, Volume2, X } from 'lucide-react';
 import { downloadPhoto, downloadPhotoZip } from '../../lib/photoDownloads';
 import { MotionWeddingImage } from '../WeddingImage';
 import { WeddingAlbum } from '../WeddingAlbum';
 import { AlbumThumbnail } from '../AlbumThumbnail';
 import { GalleryImage } from '../GalleryImage';
-import { GalleryVideo, getDriveVideoId } from '../GalleryVideo';
+import { getDriveVideoId } from '../GalleryVideo';
 import { GalleryComments } from '../GalleryComments';
 import { FilmPreview } from '../FilmPreview';
 import type { GuestEntry } from '../../types/wedding';
@@ -51,10 +50,43 @@ const FILM_PREVIEWS: Partial<Record<string, string>> = {
   'drive-video-1nRNRQBjNwXFIEiAJsLKcziJ4_5zGK6TI': '/gallery/previews/teaser.mp4',
 };
 
+const TEASER_PREVIEW = '/gallery/previews/teaser.mp4';
+
 function getFilmPreview(item: GalleryMediaItem) {
   return FILM_PREVIEWS[item.id] ?? (/^\[Full\]\s+Zulhilmi & Aimi Najwa$/i.test(item.title ?? '')
     ? FILM_PREVIEWS['drive-video-1xmCzhFR5dSN_Sh6XVAftMjGSxctmKkFO']
     : undefined);
+}
+
+function getFilmKind(title: string) {
+  if (/teaser/i.test(title)) return 'Teaser';
+  if (/full|feature/i.test(title)) return 'Full Film';
+  if (/highlight/i.test(title)) return 'Highlights';
+  return 'Wedding Film';
+}
+
+function getFilmRuntime(item: GalleryMediaItem) {
+  const preview = getFilmPreview(item);
+  const runtime = /^\[Full\]/i.test(item.title ?? '') ? '8 min 12 sec' : preview === TEASER_PREVIEW ? '1 min teaser' : undefined;
+  const video = /^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/.exec(item.src)?.[1];
+  return { runtime, video, preview };
+}
+
+const WEDDING_FILM_DATES = '7.8.2026 & 8.8.2026';
+const WEDDING_FILM_SYNOPSIS = 'From the akad nikah on 7 August to the sanding on 8 August, relive the wedding of Zulhilmi and Aimi Najwa — the vows, the laughter and the moments shared with family and friends.';
+
+function FilmMetadata({ runtime }: { runtime?: string }) {
+  const details = ['Wedding Film', WEDDING_FILM_DATES, runtime].filter(Boolean);
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold leading-relaxed text-white/90 sm:text-sm">
+      {details.map((detail, index) => (
+        <span key={detail} className="inline-flex items-center gap-2 whitespace-nowrap">
+          {index > 0 && <span aria-hidden="true" className="text-white/45">•</span>}
+          {detail}
+        </span>
+      ))}
+    </p>
+  );
 }
 
 // Drive file IDs keep the selected previews stable when the album order changes.
@@ -83,8 +115,9 @@ const PHOTO_COLLECTIONS: { id: PhotoCollection; label: string }[] = [
   { id: 'photobooth', label: 'Photobooth' },
 ];
 
-function GalleryPhotoViewer({ item, onClose, onDownload, downloading, onPrevious, onNext, position }: {
+function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloading, onPrevious, onNext, position }: {
   item: GalleryMediaItem;
+  commentMediaId: string;
   onClose: () => void;
   onDownload: () => void;
   downloading: boolean;
@@ -141,25 +174,35 @@ function GalleryPhotoViewer({ item, onClose, onDownload, downloading, onPrevious
           <button type="button" aria-label="Next photo" disabled={!onNext} onClick={onNext} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30"><ChevronRight size={22} aria-hidden="true" /></button>
         </div>}
         {item.caption && <p className="px-2 py-2 text-center text-sm text-white/75">{item.caption}</p>}
-        <GalleryComments key={item.id} mediaId={item.id} />
+        <GalleryComments key={commentMediaId} mediaId={commentMediaId} />
       </div>
     </dialog>
   );
 }
 
-function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose: () => void }) {
+function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
+  item: GalleryMediaItem;
+  fullFilm?: GalleryMediaItem;
+  teaser?: GalleryMediaItem;
+  onClose: () => void;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const playerRef = useRef<HTMLDivElement>(null);
-  const [isPhone, setIsPhone] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [playerFullscreen, setPlayerFullscreen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const titleId = useId();
-  const title = item.title || 'Wedding Film';
+  const [playingItem, setPlayingItem] = useState<GalleryMediaItem | null>(detailItem.category === 'video' ? null : detailItem);
+  const item = playingItem ?? detailItem;
+  const mode = playingItem ? 'playing' : 'poster';
+  const { preview, runtime } = getFilmRuntime(item);
   const driveFileId = getDriveVideoId(item.src);
   const driveViewUrl = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
   const downloadUrl = driveFileId
     ? `https://drive.google.com/uc?export=download&id=${driveFileId}`
     : item.src.startsWith('/') ? item.src : null;
+  const [muted, setMuted] = useState(false);
+  const [driveFailed, setDriveFailed] = useState(false);
+  const [useDrive, setUseDrive] = useState(false);
+  const drivePreview = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/preview` : undefined;
+  const title = item.title?.replace(/^\[[^\]]+\]\s*/, '').trim() || 'Wedding Film';
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -167,145 +210,122 @@ function WeddingFilmPlayer({ item, onClose }: { item: GalleryMediaItem; onClose:
     return () => dialog?.close();
   }, []);
 
-  useEffect(() => {
-    setIsPhone(/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
-      || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600));
-  }, []);
-
-  useEffect(() => {
-    if (!isPhone) return;
-    const player = playerRef.current;
-    const orientation = screen.orientation as (ScreenOrientation & {
-      lock?: (value: 'landscape') => Promise<void>;
-    }) | undefined;
-    let locking = false;
-    let locked = false;
-    let active = true;
-    const isPlayerFullscreen = () => !!document.fullscreenElement && !!player?.contains(document.fullscreenElement);
-    const unlock = () => {
-      if (locked) orientation?.unlock();
-      locked = false;
-    };
-
-    function onFullscreenChange() {
-      setPlayerFullscreen(document.fullscreenElement === player);
-      if (!isPlayerFullscreen()) {
-        unlock();
-      } else if (orientation?.lock && !locking && !locked) {
-        locking = true;
-        void orientation.lock('landscape').then(() => {
-          locked = true;
-          if (!active || !isPlayerFullscreen()) unlock();
-        }).catch(() => {
-          // Some phones or browsers don't allow a web page to lock rotation.
-        }).finally(() => { locking = false; });
-      }
-    }
-
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () => {
-      active = false;
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-      unlock();
-    };
-  }, [isPhone]);
-
-  async function enterFullscreen() {
-    const player = playerRef.current;
-    if (!player) return;
-    if (player.requestFullscreen) {
-      try {
-        await player.requestFullscreen();
-        return;
-      } catch {
-        // Fall back to an expanded in-page player when fullscreen is denied.
-      }
-    }
-    setExpanded(true);
+  function startFilm(film: GalleryMediaItem) {
+    setUseDrive(false);
+    setDriveFailed(false);
+    setMuted(false);
+    setPlayingItem(film);
   }
 
-  async function exitFullscreen() {
-    if (playerFullscreen) await document.exitFullscreen();
-    else setExpanded(false);
+  function openDrivePlayer() {
+    setUseDrive(true);
+    setDriveFailed(false);
+  }
+
+  function toggleMute() {
+    const player = videoRef.current;
+    if (!player) return;
+    player.muted = !player.muted;
+    setMuted(player.muted);
   }
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return;
-        event.preventDefault();
-        if (expanded) {
-          setExpanded(false);
-          return;
-        }
-        onClose();
-      }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[#141414] p-0 text-white backdrop:bg-[#141414]"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-[#1D1916] p-0 text-[#F6F1EA] backdrop:bg-[#1D1916]"
     >
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.22 }}
-        className="flex h-full min-h-0 flex-col pt-[max(0.5rem,env(safe-area-inset-top))]"
+        transition={{ duration: 0.28 }}
+        className="relative h-full overflow-y-auto overscroll-contain"
       >
-        <header inert={expanded} className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2 pb-2 sm:gap-3 sm:px-4">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close video"
-            className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2"
-          >
+        <header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 bg-[#1D1916] px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <button type="button" onClick={onClose} aria-label="Close film" className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
             <X size={22} aria-hidden="true" />
           </button>
-          <h2 id={titleId} className="min-w-0 flex-1 truncate text-sm font-medium sm:text-base">{title}</h2>
-          {isPhone && !expanded && !playerFullscreen && (
-            <button type="button" onClick={() => void enterFullscreen()} aria-label="Enter fullscreen" title="Enter fullscreen" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2">
-              <Maximize size={20} aria-hidden="true" />
-            </button>
-          )}
-          {driveViewUrl && (
-            <a
-              href={driveViewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open in Google Drive (new tab)"
-              title="Open in Google Drive"
-              className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2"
-            >
-              <ExternalLink size={20} aria-hidden="true" />
-            </a>
-          )}
+          <h2 id={titleId} className="text-sm font-medium">{item.category === 'video' ? 'Wedding Films' : 'Photobooth'}</h2>
+          <div className="flex items-center justify-self-end">
+          {driveViewUrl && <a href={driveViewUrl} target="_blank" rel="noopener noreferrer" aria-label="Open in Google Drive (new tab)" className="grid size-11 shrink-0 place-items-center rounded-full text-white/90 hover:bg-white/10 focus-visible:outline-2"><ExternalLink size={19} aria-hidden="true" /></a>}
           {item.category === 'video' && downloadUrl && (
-            <a
-              href={downloadUrl}
-              target={driveFileId ? '_blank' : undefined}
-              rel={driveFileId ? 'noopener noreferrer' : undefined}
-              download={driveFileId ? undefined : true}
-              aria-label="Download video"
-              className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2"
-            >
-              <Download size={20} aria-hidden="true" />
-            </a>
+            <a href={downloadUrl} target={driveFileId ? '_blank' : undefined} rel={driveFileId ? 'noopener noreferrer' : undefined} download={driveFileId ? undefined : true} aria-label="Download video" className="grid size-11 shrink-0 place-items-center rounded-full text-white/90 hover:bg-white/10 focus-visible:outline-2"><Download size={19} aria-hidden="true" /></a>
           )}
+          </div>
         </header>
 
-        <div ref={playerRef} className={`${expanded ? 'absolute inset-0 z-10' : 'relative min-h-0 flex-1'} bg-black`}>
-          <GalleryVideo key={item.id} item={item} customFullscreen={isPhone} className="absolute inset-0 block h-full w-full border-0 object-contain" />
-          {(expanded || playerFullscreen) && (
-            <div className="pointer-events-none absolute top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] z-10 flex items-center gap-2">
-              <button type="button" autoFocus onClick={() => void exitFullscreen()} aria-label="Exit fullscreen" className="pointer-events-auto grid size-11 place-items-center rounded-full bg-black/75 text-white focus-visible:outline-2">
-                <Minimize size={20} aria-hidden="true" />
-              </button>
-              <p className="rounded-full bg-black/75 px-3 py-2 text-xs text-white landscape:hidden">Rotate your phone for landscape</p>
+        <div className={mode === 'playing' ? 'relative mx-auto aspect-video max-h-[75dvh] w-full overflow-hidden bg-black' : 'relative isolate mx-auto my-3 flex min-h-[min(36rem,75dvh)] max-w-6xl flex-col justify-end overflow-hidden rounded-xl border border-white/15 bg-[#211C18] sm:my-6 sm:min-h-[min(38rem,78dvh)] sm:w-[calc(100%-3rem)] sm:justify-center'}>
+          {mode === 'playing' ? (
+            (useDrive && drivePreview && !driveFailed) ? (
+              <iframe src={drivePreview} title={title} className="absolute inset-0 h-full w-full border-0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+            ) : (
+              <video
+                ref={videoRef}
+                src={getDriveVideoId(item.src) ? `/api/gallery-video/${item.category}/${driveFileId}` : item.src}
+                poster={item.thumbnail}
+                controls
+                autoPlay
+                playsInline
+                muted={muted}
+                onError={() => {
+                  if (!useDrive && driveFileId) openDrivePlayer();
+                  else if (driveFileId) setDriveFailed(true);
+                   else if (item.category === 'video') setPlayingItem(null);
+                }}
+                className="absolute inset-0 h-full w-full bg-black object-contain"
+              />
+            )
+          ) : (
+            <>
+              {item.thumbnail
+                ? <img src={item.thumbnail} alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" />
+                : <div aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-[#6B5847] to-[#1D1916]" />}
+              {preview && <FilmPreview src={preview} />}
+              <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#1D1916] via-[#1D1916]/65 to-transparent sm:bg-linear-to-r sm:from-[#1D1916] sm:via-[#1D1916]/85 sm:to-transparent" />
+              <div className="relative z-10 mt-40 max-w-xl px-5 pb-7 pt-8 sm:mt-0 sm:px-10 sm:py-12">
+                <p className="text-xs font-medium text-[#E0CDB5]">{getFilmKind(item.title ?? '')}</p>
+                 <h3 className="mt-2 font-serif text-3xl leading-tight sm:text-5xl"><span className="mb-1 block text-lg sm:text-2xl">The Wedding of</span>{title}</h3>
+                 <FilmMetadata runtime={runtime} />
+                 <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">{WEDDING_FILM_SYNOPSIS}</p>
+                 <div className="mt-6 flex flex-wrap gap-2">
+                   {fullFilm && <button type="button" onClick={() => startFilm(fullFilm)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 font-semibold text-[#211C18] hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                     <Play size={18} fill="currentColor" aria-hidden="true" /> Full Film
+                   </button>}
+                   {teaser && <button type="button" onClick={() => startFilm(teaser)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white/20 px-5 font-semibold text-white backdrop-blur-sm hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                     <Film size={18} aria-hidden="true" /> Teaser
+                   </button>}
+                 </div>
+              </div>
+            </>
+          )}
+          {mode === 'playing' && !useDrive && item.category === 'video' && (
+            <div className="absolute right-2 top-2 z-10 flex gap-2">
+              <button type="button" onClick={toggleMute} aria-label={muted ? 'Unmute film' : 'Mute film'} className="grid size-11 place-items-center rounded-full bg-black/70 text-white"><Volume2 size={19} aria-hidden="true" className={muted ? 'opacity-40' : ''} /></button>
+              {driveFileId && <button type="button" onClick={openDrivePlayer} className="rounded-full bg-black/70 px-3 text-xs font-semibold text-white">Drive player</button>}
             </div>
           )}
         </div>
-        <footer inert={expanded} className="shrink-0">
-          {item.caption && <p className="px-4 py-2 text-center text-sm text-white/65">{item.caption}</p>}
-          <GalleryComments key={item.id} mediaId={item.id} />
-        </footer>
+
+        {mode === 'playing' && <div className="relative z-10 mx-auto max-w-6xl px-4 pb-6 pt-5 sm:px-6">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-[#CBB59A]">{getFilmKind(item.title ?? '')}</p>
+          <h3 className="mt-2 text-xl font-medium sm:text-2xl">{title}</h3>
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/65">
+            {item.category === 'video' && <span>{WEDDING_FILM_DATES}</span>}
+            {runtime && <span>{runtime}</span>}
+            <span>{item.thumbnail ? 'HD' : 'Wedding film'}</span>
+          </p>
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80">
+            {item.category === 'video' ? WEDDING_FILM_SYNOPSIS : item.caption?.trim()}
+          </p>
+
+        </div>}
+
+        {mode === 'playing' && (
+          <footer className="border-t border-white/10 bg-[#141414]">
+            <GalleryComments key={item.id} mediaId={item.id} />
+          </footer>
+        )}
       </motion.div>
     </dialog>
   );
@@ -337,7 +357,6 @@ export function WishesMomentsSection({
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
   const [downloadStatus, setDownloadStatus] = useState('');
   const [driveGalleryItems, setDriveGalleryItems] = useState<GalleryMediaItem[]>([]);
-  const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (subTabRolls !== 'gallery' || galleryCategory === null) return;
@@ -398,7 +417,10 @@ export function WishesMomentsSection({
     }
   }
   const activeSession = sessionId === null ? undefined : sessions.get(sessionId);
+  const photoboothSessionCommentId = activeSession ? `photobooth-session-${activeSession.items[0]?.session?.id ?? 'other'}` : undefined;
   const showSessions = galleryCategory === 'photobooth' && sessionId === null;
+  const teaser = films.find((item) => getFilmKind(item.title ?? '') === 'Teaser' || getFilmPreview(item) === TEASER_PREVIEW);
+  const fullFilm = films.find((item) => /^\[Full\]/i.test(item.title ?? '')) ?? films.find((item) => item !== teaser);
   const galleryItems = galleryCategory === null ? films : galleryCategory === 'photobooth'
     ? activeSession?.items ?? []
     : allGalleryItems.filter((item) => item.category === galleryCategory);
@@ -623,12 +645,12 @@ export function WishesMomentsSection({
                         onClick={() => onSelectMoment(item)}
                       >
                         {item.image_url ? (
-                          <Image
+                          <img
                             src={item.image_url}
-                            alt="Moment"
-                            fill
-                            sizes="(max-width: 768px) 33vw, 150px"
-                            className="object-cover group-hover:scale-110 transition-transform duration-700"
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                           />
                         ) : (
                           <div className="flex h-full flex-col justify-center gap-1.5 bg-[#F3EFE9] p-2.5 text-[#4A443F] transition-colors group-hover:bg-[#EDE5DA] sm:p-4">
@@ -659,10 +681,12 @@ export function WishesMomentsSection({
                     </header>
                   ) : (
                     <header className="px-1">
-                      <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#756453]">{activeSession ? 'Photobooth' : 'Photo Collections'}</p>
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#756453]">{activeSession ? 'Photobooth' : 'Wedding Collection'}</p>
                       <h2 className="font-serif text-3xl leading-tight text-[#4A443F]">{collectionTitle}</h2>
                     </header>
                   )}
+
+
 
                   {galleryCategory !== null && collectionPhotos.length > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6C7B5]/50 px-1 pb-2 text-xs text-[#756453]">
@@ -683,7 +707,7 @@ export function WishesMomentsSection({
                         const videoCount = session.items.filter(isGalleryVideo).length;
                         const photoCount = session.items.length - videoCount;
                         return (
-                          <button key={id} type="button" ref={(element) => { if (element) sessionCards.current.set(id, element); else sessionCards.current.delete(id); }} onClick={() => setSessionId(id)} className="group relative isolate aspect-[4/5] overflow-hidden rounded-2xl bg-[#4A443F] text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#756453]">
+                          <button key={id} type="button" ref={(element) => { if (element) sessionCards.current.set(id, element); else sessionCards.current.delete(id); }} onClick={() => setSessionId(id)} className="group relative isolate aspect-4/5 overflow-hidden rounded-2xl bg-[#4A443F] text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#756453]">
                              {coverSrc && <GalleryImage src={coverSrc} fallbackSrc={cover?.src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
                             <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/60 to-transparent px-3 pb-3 pt-9">
                               <span>
@@ -703,52 +727,40 @@ export function WishesMomentsSection({
                       </p>
                     </div>
                   ) : galleryCategory === null ? (
-                    <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3">
-                      {galleryItems.map((item, idx) => {
-                        const hasThumb = Boolean(item.thumbnail) && !brokenThumbs[item.id];
-                         const preview = getFilmPreview(item);
-                        return (
-                          <motion.button
-                            key={item.id}
-                            type="button"
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: idx * 0.05 }}
-                            onClick={() => onSelectGalleryMedia(item)}
-                            className="group relative isolate aspect-[2/3] w-[41%] shrink-0 snap-start overflow-hidden rounded-xl bg-[#211C18] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white sm:w-[32%]"
-                          >
-                            <div className="absolute inset-0 overflow-hidden">
-                              {hasThumb ? (
-                                <img
-                                  src={item.thumbnail}
-                                  alt=""
-                                  loading="lazy"
-                                  onError={() =>
-                                    setBrokenThumbs((prev) => ({ ...prev, [item.id]: true }))
-                                  }
-                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                                />
-                              ) : (
-                                <div className="grid h-full w-full place-items-center bg-linear-to-br from-[#594A3F] to-[#211C18]">
-                                  <Film size={38} strokeWidth={1} className="-translate-y-7 text-white/35" aria-hidden="true" />
+                    (() => {
+                       const featured = fullFilm;
+                      const cover = featured ?? teaser;
+                      if (!cover) return null;
+                      const featuredPreview = getFilmPreview(cover);
+                      return (
+                            <section aria-labelledby="featured-film-title" className="relative isolate -mx-1 overflow-hidden rounded-2xl bg-[#211C18] text-white">
+                              <div className="relative aspect-4/5 max-h-[30rem] w-full overflow-hidden sm:aspect-16/12">
+                                 {cover.thumbnail
+                                   ? <img src={cover.thumbnail} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                                  : <div aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-[#6B5847] to-[#211C18]" />}
+                                {featuredPreview && <FilmPreview src={featuredPreview} />}
+                                 <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#211C18] via-[#211C18]/45 to-transparent" />
+                                 <button type="button" aria-label="Open wedding film details" onClick={() => onSelectGalleryMedia(cover)} className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white" />
+                                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4 sm:p-5">
+                                  <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-white/75">Featured Film</p>
+                                    <h3 id="featured-film-title" className="mt-1.5 font-serif text-2xl leading-[1.08] sm:text-3xl"><span className="mb-1 block text-sm sm:text-base">The Wedding of</span>{cover.title?.replace(/^\[[^\]]+\]\s*/, '') || 'Wedding Film'}</h3>
+                                    <FilmMetadata runtime={getFilmRuntime(cover).runtime} />
+                                    {featured && <p className="mt-2 line-clamp-2 max-w-md text-xs leading-relaxed text-white/75">{WEDDING_FILM_SYNOPSIS}</p>}
+                                    <div className="pointer-events-auto mt-4 flex w-fit flex-wrap gap-2">
+                                     {featured && <button type="button" onClick={() => onSelectGalleryMedia(featured)} className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-white px-4 text-sm font-semibold text-[#211C18] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                                       <Play size={15} fill="currentColor" className="ml-0.5" aria-hidden="true" /> Play
+                                     </button>}
+                                     {teaser && (
+                                        <button type="button" onClick={() => onSelectGalleryMedia(cover)} className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-white/20 px-4 text-sm font-semibold text-white backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                                         <Film size={15} aria-hidden="true" /> Teaser
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
-                              )}
-
-                              {preview && <FilmPreview src={preview} />}
-                            </div>
-
-                            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/70 to-transparent px-2.5 pb-3 pt-12">
-                              <p className="line-clamp-3 break-words text-xs font-semibold leading-tight sm:text-sm">
-                                {item.title || `Wedding Video ${idx + 1}`}
-                              </p>
-                              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#211C18] transition-transform group-hover:scale-105">
-                                <Play size={13} fill="currentColor" className="ml-0.5" aria-hidden="true" />
-                              </span>
-                            </div>
-                          </motion.button>
-                        );
-                      })}
-                    </div>
+                              </div>
+                            </section>
+                      );
+                    })()
                   ) : (
                     /* Spaced Rounded Photo Tiles (no awkward empty grid gaps) */
                     <div className="grid grid-cols-2 gap-3 px-1">
@@ -757,7 +769,7 @@ export function WishesMomentsSection({
                          const video = isGalleryVideo(item);
                          const thumbnail = video ? item.thumbnail || sessionPoster : galleryCategory === 'photobooth' ? getPhotoboothPhotoPreview(item) : item.thumbnail || item.src;
                         return (
-                          <div key={item.id} className="relative aspect-[4/5]">
+                          <div key={item.id} className="relative aspect-4/5">
                             <button type="button" aria-pressed={selecting ? selected : undefined} aria-label={video ? `Play ${item.title || 'video'}` : `${selecting ? 'Select' : 'Open'} photo ${idx + 1}`} disabled={selecting && !!downloadStatus} onClick={() => {
                               if (!selecting) { onSelectGalleryMedia(item); return; }
                               setSelectedPhotos((current) => {
@@ -779,7 +791,7 @@ export function WishesMomentsSection({
                   {galleryCategory === null && albumCover && (
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="wedding-album-title">
                       <button type="button" onClick={() => setAlbumOpen(true)} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
-                        <span className="relative aspect-[5/4] w-[46%] shrink-0 overflow-hidden rounded-md bg-[#D6C7B5]">
+                        <span className="relative aspect-5/4 w-[46%] shrink-0 overflow-hidden rounded-md bg-[#D6C7B5]">
                           <GalleryImage src="/gallery/wedding-album-page-01.jpg" alt="" loading="lazy" className="h-full w-full object-cover" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -803,7 +815,7 @@ export function WishesMomentsSection({
                             ? featuredIds.map((fileId) => photos.find((photo) => photo.id === `drive-${id}-${fileId}`)).filter((photo): photo is GalleryMediaItem => Boolean(photo))
                             : photos;
                           return (
-                            <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-[2/3] overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
+                            <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
                               <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? photos : undefined} maxSlides={featuredIds?.length} interval={3600 + index * 550} />
                               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent p-3 pt-12 sm:p-4 sm:pt-14">
                                 <span>
@@ -821,7 +833,7 @@ export function WishesMomentsSection({
                   {galleryCategory === null && photoboothCover && (
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="photobooth-album-title">
                       <button type="button" onClick={() => setPhotoboothAlbumOpen(true)} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
-                        <span className="relative aspect-[6250/4419] w-[46%] shrink-0 overflow-hidden rounded-md">
+                        <span className="relative aspect-6250/4419 w-[46%] shrink-0 overflow-hidden rounded-md">
                           <GalleryImage src={photoboothCover.thumbnail || photoboothCover.src} fallbackSrc={photoboothCover.src} alt="" loading="lazy" className="h-full w-full object-contain" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -888,6 +900,8 @@ export function WishesMomentsSection({
         <WeddingFilmPlayer
           key={selectedGalleryMedia.id}
           item={selectedGalleryMedia}
+          fullFilm={fullFilm}
+          teaser={teaser}
           onClose={() => onSelectGalleryMedia(null)}
         />
       )}
@@ -895,6 +909,7 @@ export function WishesMomentsSection({
       {selectedGalleryMedia && !isGalleryVideo(selectedGalleryMedia) && (
         <GalleryPhotoViewer
           item={selectedGalleryMedia}
+          commentMediaId={photoboothSessionCommentId ?? selectedGalleryMedia.id}
           onClose={() => onSelectGalleryMedia(null)}
           onDownload={() => void savePhotos([selectedGalleryMedia])}
           downloading={!!downloadStatus}
