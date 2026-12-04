@@ -19,7 +19,9 @@ export interface JooxPlayerHandle {
 }
 
 const ALBUM_TRACK = process.env.NEXT_PUBLIC_WEDDING_ALBUM_MUSIC_URL || '/wedding-album.mp3';
-const FADE_MS = 900;
+const FADE_OUT_MS = 800;
+const FADE_IN_MS = 1400;
+const TRACK_BUFFER_MS = 2000;
 
 function isLocalAudioMuted() {
   return process.env.NODE_ENV !== 'production'
@@ -33,7 +35,6 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const albumAudioRef = useRef<HTMLAudioElement | null>(null);
   const [albumPlaying, setAlbumPlaying] = useState(false);
-  const albumRequest = useRef(0);
   const albumOpenRef = useRef(false);
   const audioContext = useRef<AudioContext | null>(null);
   const gains = useRef(new Map<HTMLAudioElement, GainNode>());
@@ -88,25 +89,21 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   function setWeddingAlbumOpen(open: boolean) {
     albumOpenRef.current = open;
     setAlbumOpen(open);
-    if (!open) setIsExpanded(false);
-    const request = ++albumRequest.current;
-    const audio = albumAudioRef.current;
-    if (!open || !audio) {
+    if (!open) {
+      setIsExpanded(false);
       setAlbumPlaying(false);
       return;
     }
+    const audio = albumAudioRef.current;
+    if (!audio) return;
 
     unlockAudio();
     audio.muted = isLocalAudioMuted();
     if (audio.paused) setLevel(audio, 0);
-    void audio.play().then(() => {
-      if (albumRequest.current === request) {
-        setAlbumPlaying(true);
-        setIsPlaying(true);
-      } else if (!albumOpenRef.current) audio.pause();
-    }).catch(() => {
-      if (albumRequest.current === request) setAlbumPlaying(false);
-    });
+    // Start inside the click gesture so mobile autoplay policies allow it.
+    void audio.play().catch(() => {});
+    setAlbumPlaying(true);
+    setIsPlaying(true);
   }
 
   useImperativeHandle(ref, () => ({ playAudio, pauseAudio, setWeddingAlbumOpen }));
@@ -124,32 +121,59 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   }, [shouldPlay]);
 
   useEffect(() => {
-    const tracks = [
-      { audio: audioRef.current, active: shouldPlay && isPlaying && !suspended && !albumPlaying },
-      { audio: albumAudioRef.current, active: shouldPlay && isPlaying && !suspended && albumPlaying },
-    ];
+    const tracks = { original: audioRef.current, album: albumAudioRef.current };
+    const desired = shouldPlay && isPlaying && !suspended ? (albumPlaying ? 'album' : 'original') : null;
+    let cancelled = false;
+    let frame = 0;
+    let timer = 0;
 
-    const stop = tracks.map(({ audio, active }) => {
-      if (!audio) return;
-      const target = active ? 1 : 0;
-      audio.muted = isLocalAudioMuted();
-      if (active && audio.paused) {
-        setLevel(audio, 0);
-        void audio.play().catch(() => {});
-      } else if (!active && audio.paused) return;
-
-      const from = gains.current.get(audio)?.gain.value ?? audio.volume;
-      const start = performance.now();
-      let frame = requestAnimationFrame(function fade(now) {
-        const progress = Math.min(1, (now - start) / FADE_MS);
-        const eased = progress * progress * (3 - 2 * progress);
-        setLevel(audio!, from + (target - from) * eased);
-        if (progress < 1) frame = requestAnimationFrame(fade);
-        else if (!active) audio!.pause();
+    function fade(audio: HTMLAudioElement, target: number, duration: number) {
+      return new Promise<void>((resolve) => {
+        const from = gains.current.get(audio)?.gain.value ?? audio.volume;
+        const start = performance.now();
+        frame = requestAnimationFrame(function step(now) {
+          if (cancelled) { resolve(); return; }
+          const progress = Math.min(1, (now - start) / duration);
+          const eased = progress * progress * (3 - 2 * progress);
+          setLevel(audio, from + (target - from) * eased);
+          if (progress < 1) frame = requestAnimationFrame(step);
+          else resolve();
+        });
       });
-      return () => cancelAnimationFrame(frame);
-    });
-    return () => stop.forEach((cancel) => cancel?.());
+    }
+
+    void (async () => {
+      for (const audio of Object.values(tracks)) audio && (audio.muted = isLocalAudioMuted());
+
+      // Fade out whatever is audible but no longer wanted.
+      const outgoing = Object.entries(tracks)
+        .filter(([name, audio]) => audio && name !== desired && !audio.paused)
+        .map(([, audio]) => audio as HTMLAudioElement);
+      if (outgoing.length) {
+        await Promise.all(outgoing.map((audio) => fade(audio, 0, FADE_OUT_MS)));
+        if (cancelled) return;
+        for (const audio of outgoing) audio.pause();
+        // Leave a quiet buffer before the next track begins.
+        await new Promise<void>((resolve) => { timer = window.setTimeout(resolve, TRACK_BUFFER_MS); });
+        if (cancelled) return;
+      }
+
+      if (!desired) return;
+      const audio = tracks[desired];
+      if (!audio) return;
+      if (audio.paused) {
+        setLevel(audio, 0);
+        await audio.play().catch(() => {});
+        if (cancelled) return;
+      }
+      await fade(audio, 1, FADE_IN_MS);
+    })();
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [albumPlaying, isPlaying, shouldPlay, suspended]);
 
   useEffect(() => () => {
