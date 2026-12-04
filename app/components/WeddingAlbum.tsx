@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Download, Presentation, RotateCw, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsUpDown, Download, Presentation, RotateCw, X } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
 import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
 import { GalleryImage } from './GalleryImage';
@@ -75,6 +75,10 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   const titleId = useId();
   const reduceMotion = useReducedMotion();
   const [reader, setReader] = useState<{ index: number; from: number | null }>({ index: 0, from: null });
+  const [showPagePicker, setShowPagePicker] = useState(false);
+  const pagePickerTrigger = useRef<HTMLButtonElement>(null);
+  const currentPageOption = useRef<HTMLButtonElement>(null);
+  const pagePickerId = useId();
   const [showDownloads, setShowDownloads] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
@@ -112,7 +116,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   }, [previousSrc, nextSrc]);
 
   useEffect(() => {
-    if (showDownloads || pages.length < 2) return;
+    if (showDownloads || showPagePicker || pages.length < 2) return;
     const timer = window.setTimeout(() => {
       setReader((current) => {
         if (current.from !== null) return current;
@@ -121,7 +125,11 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       });
     }, AUTO_ADVANCE_MS);
     return () => window.clearTimeout(timer);
-  }, [idleKey, pages.length, reader.from, reader.index, reduceMotion, showDownloads]);
+  }, [idleKey, pages.length, reader.from, reader.index, reduceMotion, showDownloads, showPagePicker]);
+
+  useEffect(() => {
+    if (showPagePicker) currentPageOption.current?.focus();
+  }, [showPagePicker]);
 
   useEffect(() => {
     function leavePresentation() {
@@ -232,8 +240,20 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
 
   function togglePresentation() {
     noteInteraction();
+    setShowPagePicker(false);
     if (presenting) void exitPresentation();
     else void enterPresentation();
+  }
+
+  function closePagePicker() {
+    setShowPagePicker(false);
+    pagePickerTrigger.current?.focus({ preventScroll: true });
+    noteInteraction();
+  }
+
+  function jumpToPage(index: number) {
+    setReader({ index, from: null });
+    closePagePicker();
   }
 
   function toggleLandscape() {
@@ -294,7 +314,8 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        if (presentingRef.current) void exitPresentation();
+        if (showPagePicker) closePagePicker();
+        else if (presentingRef.current) void exitPresentation();
         else onClose();
       }}
       onClose={() => {
@@ -315,7 +336,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       onWheel={noteInteraction}
       onKeyDown={(event) => {
         noteInteraction();
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        if (!showPagePicker && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
           event.preventDefault();
           turn(event.key === 'ArrowLeft' ? -1 : 1);
         }
@@ -394,14 +415,36 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           })}
         </div>
 
-        <footer className={`${presenting ? 'absolute inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-lg items-center justify-between bg-linear-to-t from-black/75 to-transparent px-4 pb-2 pt-6' : 'mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'} transition-opacity duration-300 ${presenting && !chromeVisible ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+        <footer className={`${presenting ? 'absolute inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-lg items-center justify-between bg-linear-to-t from-black/75 to-transparent px-4 pb-2 pt-6' : 'relative z-30 mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'} transition-opacity duration-300 ${presenting && !chromeVisible && !showPagePicker ? 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100' : 'opacity-100'}`}>
           <button type="button" aria-label="Previous page" disabled={reader.index === 0} onClick={() => turn(-1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
-          <span aria-live="polite" className="min-w-24 text-center text-xs tabular-nums text-white/70">{pageLabel}</span>
+          <button ref={pagePickerTrigger} type="button" disabled={pages.length < 2} aria-label={`Jump to page. Current: ${pageLabel}`} aria-expanded={showPagePicker} aria-controls={showPagePicker ? pagePickerId : undefined} onClick={() => { noteInteraction(); setShowPagePicker((open) => !open); }} className="inline-flex min-h-11 min-w-24 items-center justify-center gap-1 rounded-md px-2 text-xs tabular-nums text-white/80 hover:bg-white/10 focus-visible:outline-2">
+            <span aria-live="polite">{pageLabel}</span>
+            {pages.length > 1 && <ChevronsUpDown size={14} aria-hidden="true" />}
+          </button>
           <button type="button" aria-label="Next page" disabled={reader.index >= pages.length - 1} onClick={() => turn(1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronRight size={20} aria-hidden="true" />
           </button>
+          {showPagePicker && <div id={pagePickerId} role="group" aria-label="Jump to page" className="absolute inset-x-4 bottom-full mb-1 rounded-xl border border-white/15 bg-[#252525] p-2 shadow-xl" onKeyDown={(event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            closePagePicker();
+          }}>
+            <div className="mb-2 flex items-center justify-between gap-1">
+              <button type="button" onClick={() => jumpToPage(0)} className="min-h-11 rounded-md px-3 text-xs hover:bg-white/10 focus-visible:outline-2">Front cover</button>
+              <button type="button" onClick={() => jumpToPage(pages.length - 1)} className="min-h-11 rounded-md px-3 text-xs hover:bg-white/10 focus-visible:outline-2">Last frame</button>
+              <button type="button" aria-label="Close page picker" onClick={closePagePicker} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2"><X size={16} aria-hidden="true" /></button>
+            </div>
+            <div className={`grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-1 overflow-y-auto overscroll-contain p-1 ${rotateFallback ? 'max-h-[min(15rem,36dvw)]' : 'max-h-[min(15rem,36dvh)]'}`}>
+              {pages.map((item, index) => {
+                const label = index === 0 ? 'Cover' : /^backcover$/i.test(item.title ?? '') ? 'Back cover' : `Page ${index}`;
+                const current = index === reader.index;
+                return <button key={item.id} ref={current ? currentPageOption : undefined} type="button" aria-label={label} aria-current={current ? 'page' : undefined} onClick={() => jumpToPage(index)} className={`min-h-11 rounded-md text-xs tabular-nums focus-visible:outline-2 ${current ? 'bg-white text-black' : 'bg-white/5 hover:bg-white/15'}`}>{index === 0 || label === 'Back cover' ? label : index}</button>;
+              })}
+            </div>
+          </div>}
         </footer>
         {downloadStatus && <p role="status" className={presenting ? 'absolute inset-x-0 bottom-14 z-30 px-4 text-center text-xs text-white/75' : 'px-4 pb-2 text-center text-xs text-white/75'}>{downloadStatus}</p>}
         {!presenting && pages.length > 0 && <GalleryComments key={commentThreadId} mediaId={commentThreadId} />}
