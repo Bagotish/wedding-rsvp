@@ -35,6 +35,9 @@ interface WishesMomentsSectionProps {
   onShowToast: (msg: string, type?: 'success' | 'error') => void;
   selectedGalleryMedia: GalleryMediaItem | null;
   onSelectGalleryMedia: (item: GalleryMediaItem | null) => void;
+  onWeddingAlbumChange: (open: boolean) => void;
+  onWeddingFilmPlaybackChange: (playing: boolean) => void;
+  musicControlRef: (element: HTMLDivElement | null) => void;
 }
 
 type PhotoCollection = Exclude<GalleryCategory, 'video' | 'album' | 'photobooth-album'>;
@@ -115,7 +118,7 @@ const PHOTO_COLLECTIONS: { id: PhotoCollection; label: string }[] = [
   { id: 'photobooth', label: 'Photobooth' },
 ];
 
-function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloading, onPrevious, onNext, position }: {
+function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloading, onPrevious, onNext, position, musicControlRef }: {
   item: GalleryMediaItem;
   commentMediaId: string;
   onClose: () => void;
@@ -124,6 +127,7 @@ function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloa
   onPrevious?: () => void;
   onNext?: () => void;
   position?: string;
+  musicControlRef: (element: HTMLDivElement | null) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -155,6 +159,7 @@ function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloa
             <Download size={20} aria-hidden="true" />
           </button>
         </header>
+        <div ref={musicControlRef} className="flex min-h-12 shrink-0 items-center px-2 py-1" />
         <div className="relative min-h-0 flex-1 touch-pan-y"
           onTouchStart={(event) => { const finger = event.touches[0]; touchStart.current = event.touches.length === 1 ? { x: finger.clientX, y: finger.clientY } : null; }}
           onTouchCancel={() => { touchStart.current = null; }}
@@ -180,11 +185,13 @@ function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloa
   );
 }
 
-function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
+function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWeddingFilmPlaybackChange, musicControlRef }: {
   item: GalleryMediaItem;
   fullFilm?: GalleryMediaItem;
   teaser?: GalleryMediaItem;
   onClose: () => void;
+  onWeddingFilmPlaybackChange: (playing: boolean) => void;
+  musicControlRef: (element: HTMLDivElement | null) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -192,6 +199,12 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
   const [playingItem, setPlayingItem] = useState<GalleryMediaItem | null>(detailItem.category === 'video' ? null : detailItem);
   const item = playingItem ?? detailItem;
   const mode = playingItem ? 'playing' : 'poster';
+  const weddingFilmPlaying = playingItem?.category === 'video';
+  useEffect(() => {
+    if (!weddingFilmPlaying) return;
+    onWeddingFilmPlaybackChange(true);
+    return () => onWeddingFilmPlaybackChange(false);
+  }, [onWeddingFilmPlaybackChange, weddingFilmPlaying]);
   const { preview, runtime } = getFilmRuntime(item);
   const driveFileId = getDriveVideoId(item.src);
   const driveViewUrl = item.category !== 'video' && driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
@@ -270,6 +283,8 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
           {driveViewUrl && <a href={driveViewUrl} target="_blank" rel="noopener noreferrer" aria-label="Open in Google Drive (new tab)" className="grid size-11 shrink-0 place-items-center justify-self-end rounded-full text-white/90 hover:bg-white/10 focus-visible:outline-2"><ExternalLink size={19} aria-hidden="true" /></a>}
         </header>
 
+        {mode === 'poster' && <div ref={musicControlRef} className="mx-auto flex max-w-6xl items-center px-4 pt-2 sm:px-6" />}
+
         <div className={mode === 'playing' ? 'relative mx-auto aspect-video max-h-[75dvh] w-full overflow-hidden bg-black' : 'relative isolate mx-auto my-3 flex min-h-[min(36rem,75dvh)] max-w-6xl flex-col justify-end overflow-hidden rounded-xl border border-white/15 bg-[#211C18] sm:my-6 sm:min-h-[min(38rem,78dvh)] sm:w-[calc(100%-3rem)] sm:justify-center'}>
           {mode === 'playing' ? (
             (useDrive && drivePreview && !driveFailed) ? (
@@ -301,7 +316,6 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose }: {
               {preview && <FilmPreview src={preview} />}
               <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#1D1916] via-[#1D1916]/65 to-transparent sm:bg-linear-to-r sm:from-[#1D1916] sm:via-[#1D1916]/85 sm:to-transparent" />
               <div className="relative z-10 mt-40 max-w-xl px-5 pb-7 pt-8 sm:mt-0 sm:px-10 sm:py-12">
-                <p className="text-xs font-medium text-[#E0CDB5]">{getFilmKind(item.title ?? '')}</p>
                  <h3 className="mt-2 font-serif text-3xl leading-tight sm:text-5xl"><span className="mb-1 block text-lg sm:text-2xl">The Wedding of</span>{title}</h3>
                  <FilmMetadata runtime={runtime} />
                  <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">{WEDDING_FILM_SYNOPSIS}</p>
@@ -361,6 +375,9 @@ export function WishesMomentsSection({
   onShowToast,
   selectedGalleryMedia,
   onSelectGalleryMedia,
+  onWeddingAlbumChange,
+  onWeddingFilmPlaybackChange,
+  musicControlRef,
 }: WishesMomentsSectionProps) {
   const [galleryCategory, setGalleryCategory] = useState<PhotoCollection | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -419,7 +436,11 @@ export function WishesMomentsSection({
   const liveData = data.filter((item) => item.type === 'live');
   const allGalleryItems = [...POST_WEDDING_MEDIA, ...driveGalleryItems];
   const films = allGalleryItems.filter((item) => item.category === 'video');
-  const albumPages = allGalleryItems.filter((item) => item.category === 'album');
+  const albumPages = allGalleryItems.filter((item) => item.category === 'album').map((item, index, pages) =>
+    index > 0 && index === pages.length - 1
+      ? { ...item, src: '/gallery/wedding-album-back-cover.png' }
+      : item
+  );
   const albumCover = albumPages[0];
   const photoboothPages = allGalleryItems.filter((item) => item.category === 'photobooth-album');
   const photoboothCover = photoboothPages[0];
@@ -807,7 +828,7 @@ export function WishesMomentsSection({
                   )}
                   {galleryCategory === null && albumCover && (
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="wedding-album-title">
-                      <button type="button" onClick={() => setAlbumOpen(true)} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
+                       <button type="button" onClick={() => { onWeddingAlbumChange(true); setAlbumOpen(true); }} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
                         <span className="relative aspect-5/4 w-[46%] shrink-0 overflow-hidden rounded-md bg-[#D6C7B5]">
                           <GalleryImage src="/gallery/wedding-album-page-01.jpg" alt="" loading="lazy" className="h-full w-full object-cover" />
                         </span>
@@ -910,8 +931,8 @@ export function WishesMomentsSection({
         document.body
       )}
 
-      {albumOpen && albumCover && <WeddingAlbum pages={albumPages} commentThreadId="wedding-album" onClose={() => setAlbumOpen(false)} />}
-      {photoboothAlbumOpen && photoboothCover && <WeddingAlbum title="Photobooth Album" pages={photoboothPages} commentThreadId="photobooth-album" onClose={() => setPhotoboothAlbumOpen(false)} />}
+      {albumOpen && albumCover && <WeddingAlbum pages={albumPages} commentThreadId="wedding-album" musicControlRef={musicControlRef} onClose={() => { onWeddingAlbumChange(false); setAlbumOpen(false); }} />}
+      {photoboothAlbumOpen && photoboothCover && <WeddingAlbum title="Photobooth Album" pages={photoboothPages} commentThreadId="photobooth-album" musicControlRef={musicControlRef} onClose={() => setPhotoboothAlbumOpen(false)} />}
 
       {selectedGalleryMedia && isGalleryVideo(selectedGalleryMedia) && (
         <WeddingFilmPlayer
@@ -919,6 +940,8 @@ export function WishesMomentsSection({
           item={selectedGalleryMedia}
           fullFilm={fullFilm}
           teaser={teaser}
+          onWeddingFilmPlaybackChange={onWeddingFilmPlaybackChange}
+          musicControlRef={musicControlRef}
           onClose={() => onSelectGalleryMedia(null)}
         />
       )}
@@ -926,6 +949,7 @@ export function WishesMomentsSection({
       {selectedGalleryMedia && !isGalleryVideo(selectedGalleryMedia) && (
         <GalleryPhotoViewer
           item={selectedGalleryMedia}
+          musicControlRef={musicControlRef}
           commentMediaId={photoboothSessionCommentId ?? selectedGalleryMedia.id}
           onClose={() => onSelectGalleryMedia(null)}
           onDownload={() => void savePhotos([selectedGalleryMedia])}

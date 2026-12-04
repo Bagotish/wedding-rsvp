@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import { Play, Pause } from 'lucide-react';
@@ -8,32 +9,70 @@ import { Play, Pause } from 'lucide-react';
 interface JooxPlayerProps {
   shouldPlay: boolean;
   suspended?: boolean;
+  controlHost?: HTMLDivElement | null;
 }
 
 export interface JooxPlayerHandle {
   playAudio: () => Promise<void>;
   pauseAudio: () => void;
+  setWeddingAlbumOpen: (open: boolean) => void;
 }
+
+const ALBUM_TRACK = process.env.NEXT_PUBLIC_WEDDING_ALBUM_MUSIC_URL || '/wedding-album.mp3';
+const FADE_MS = 900;
 
 function isLocalAudioMuted() {
   return process.env.NODE_ENV !== 'production'
     || (typeof window !== 'undefined' && /^(?:localhost|.*\.localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(window.location.hostname));
 }
 
-const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, suspended }, ref) => {
+const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, suspended, controlHost }, ref) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [albumOpen, setAlbumOpen] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const albumAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [albumPlaying, setAlbumPlaying] = useState(false);
+  const albumRequest = useRef(0);
+  const albumOpenRef = useRef(false);
+  const audioContext = useRef<AudioContext | null>(null);
+  const gains = useRef(new Map<HTMLAudioElement, GainNode>());
+
+  function setLevel(audio: HTMLAudioElement, value: number) {
+    const gain = gains.current.get(audio);
+    if (gain) gain.gain.value = value;
+    else audio.volume = value;
+  }
+
+  function unlockAudio() {
+    if (isLocalAudioMuted()) return;
+    try {
+      const context = audioContext.current ?? (typeof AudioContext !== 'undefined' ? new AudioContext() : null);
+      if (!context) return;
+      audioContext.current = context;
+      for (const audio of [audioRef.current, albumAudioRef.current]) {
+        if (!audio || gains.current.has(audio)) continue;
+        const gain = context.createGain();
+        gain.gain.value = audio.paused ? 0 : audio.volume;
+        context.createMediaElementSource(audio).connect(gain).connect(context.destination);
+        gains.current.set(audio, gain);
+        audio.volume = 1;
+      }
+      if (context.state !== 'running') void context.resume().catch(() => {});
+    } catch { /* Fall back to element volume when Web Audio is unavailable. */ }
+  }
 
   const playAudio = async () => {
-    const audio = audioRef.current;
+    const audio = albumPlaying ? albumAudioRef.current : audioRef.current;
     if (!audio || suspended) return;
 
     try {
+      unlockAudio();
       audio.muted = isLocalAudioMuted();
-      audio.volume = 1;
+      if (audio.paused) setLevel(audio, 0);
       await audio.play();
       setIsPlaying(true);
+      if (albumOpenRef.current && !albumPlaying) setWeddingAlbumOpen(true);
     } catch (err) {
       console.log("Audio play blocked:", err);
     }
@@ -46,7 +85,31 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
     setIsPlaying(false);
   };
 
-  useImperativeHandle(ref, () => ({ playAudio, pauseAudio }), [playAudio, pauseAudio]);
+  function setWeddingAlbumOpen(open: boolean) {
+    albumOpenRef.current = open;
+    setAlbumOpen(open);
+    if (!open) setIsExpanded(false);
+    const request = ++albumRequest.current;
+    const audio = albumAudioRef.current;
+    if (!open || !audio) {
+      setAlbumPlaying(false);
+      return;
+    }
+
+    unlockAudio();
+    audio.muted = isLocalAudioMuted();
+    if (audio.paused) setLevel(audio, 0);
+    void audio.play().then(() => {
+      if (albumRequest.current === request) {
+        setAlbumPlaying(true);
+        setIsPlaying(true);
+      } else if (!albumOpenRef.current) audio.pause();
+    }).catch(() => {
+      if (albumRequest.current === request) setAlbumPlaying(false);
+    });
+  }
+
+  useImperativeHandle(ref, () => ({ playAudio, pauseAudio, setWeddingAlbumOpen }));
 
 
   useEffect(() => {
@@ -61,69 +124,47 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   }, [shouldPlay]);
 
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.muted = isLocalAudioMuted();
-    if (suspended) {
-      audio.pause();
-      return;
-    }
+    const tracks = [
+      { audio: audioRef.current, active: shouldPlay && isPlaying && !suspended && !albumPlaying },
+      { audio: albumAudioRef.current, active: shouldPlay && isPlaying && !suspended && albumPlaying },
+    ];
 
-    const fadeStep = 0.05;
-    const fadeInterval = 50;
-    let fadeTimer: number | null = null;
+    const stop = tracks.map(({ audio, active }) => {
+      if (!audio) return;
+      const target = active ? 1 : 0;
+      audio.muted = isLocalAudioMuted();
+      if (active && audio.paused) {
+        setLevel(audio, 0);
+        void audio.play().catch(() => {});
+      } else if (!active && audio.paused) return;
 
-    if (isPlaying) {
-      // --- PLAY ---
-      audio.play().catch(err => console.log("Autoplay blocked:", err));
+      const from = gains.current.get(audio)?.gain.value ?? audio.volume;
+      const start = performance.now();
+      let frame = requestAnimationFrame(function fade(now) {
+        const progress = Math.min(1, (now - start) / FADE_MS);
+        const eased = progress * progress * (3 - 2 * progress);
+        setLevel(audio!, from + (target - from) * eased);
+        if (progress < 1) frame = requestAnimationFrame(fade);
+        else if (!active) audio!.pause();
+      });
+      return () => cancelAnimationFrame(frame);
+    });
+    return () => stop.forEach((cancel) => cancel?.());
+  }, [albumPlaying, isPlaying, shouldPlay, suspended]);
 
-      fadeTimer = window.setInterval(() => {
-        if (audio.volume < 0.95) {
-          audio.volume = Math.min(1, audio.volume + fadeStep);
-        } else {
-          audio.volume = 1;
-          if (fadeTimer !== null) {
-            window.clearInterval(fadeTimer);
-            fadeTimer = null;
-          }
-        }
-      }, fadeInterval);
-    } else {
-      // --- PAUSE IMMEDIATELY FOR MOBILE SAFETY ---
-      audio.pause();
-      if (audio.volume > 0) {
-        audio.volume = 0;
-      }
-
-      fadeTimer = window.setInterval(() => {
-        if (audio.volume > 0.05) {
-          audio.volume = Math.max(0, audio.volume - fadeStep);
-        } else {
-          audio.volume = 0;
-          if (fadeTimer !== null) {
-            window.clearInterval(fadeTimer);
-            fadeTimer = null;
-          }
-        }
-      }, fadeInterval);
-    }
-
-    return () => {
-      if (fadeTimer !== null) {
-        window.clearInterval(fadeTimer);
-      }
-    };
-  }, [isPlaying, suspended]);
-  return (
-    <div className="fixed top-8 left-8 z-[100] flex items-center h-[44px]">
-      <audio ref={audioRef} src="/song.mp3" loop preload="auto" playsInline muted={process.env.NODE_ENV !== 'production'} />
-
+  useEffect(() => () => {
+    const context = audioContext.current;
+    if (context && context.state !== 'closed') void context.close().catch(() => {});
+  }, []);
+  const expanded = isExpanded || albumOpen;
+  const control = (
+    <div className={controlHost ? 'relative z-20 flex h-[44px] items-center' : 'fixed top-8 left-8 z-[101] flex h-[44px] items-center'}>
       <motion.div
         layout
         onHoverStart={() => setIsExpanded(true)}
         onHoverEnd={() => setIsExpanded(false)}
-        onClick={() => setIsExpanded(!isExpanded)}
-        animate={{ width: isExpanded ? "auto" : "44px" }}
+        onClick={() => { if (!albumOpen) setIsExpanded(!isExpanded); }}
+        animate={{ width: expanded ? "auto" : "44px" }}
         transition={{ type: "spring", stiffness: 350, damping: 35 }}
         className="relative flex items-center bg-white/60 backdrop-blur-2xl border border-white/40 p-1 shadow-2xl cursor-pointer rounded-full"
         style={{ overflow: "visible" }}
@@ -159,16 +200,16 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
         <motion.div
           initial={false}
           animate={{ 
-            width: isExpanded ? "auto" : 0,
-            opacity: isExpanded ? 1 : 0,
-            marginRight: isExpanded ? 12 : 0
+            width: expanded ? "auto" : 0,
+            opacity: expanded ? 1 : 0,
+            marginRight: expanded ? 12 : 0
           }}
           className="overflow-hidden flex items-center"
         >
           <div className="flex items-center ml-3 pr-2">
             <div className="flex flex-col mr-4 whitespace-nowrap">
               <span className="text-[8px] font-black uppercase tracking-[0.15em] text-[#4A443F] leading-none mb-1 text-nowrap">
-                If you love me for me
+                {albumPlaying ? 'How Deep Is Your Love' : 'If you love me for me'}
               </span>
               <span className="text-[7px] font-bold uppercase tracking-widest text-[#A39584]/60 leading-none">
                 {isPlaying ? 'Now Playing' : 'Paused'}
@@ -178,7 +219,8 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
 <button
   onClick={(e) => {
     e.stopPropagation();
-    setIsPlaying(!isPlaying);
+    if (isPlaying) setIsPlaying(false);
+    else void playAudio();
   }}
   className="w-7 h-7 flex-shrink-0 flex items-center justify-center bg-[#4A443F] text-white rounded-full active:scale-95 transition-transform shadow-md"
 >
@@ -192,6 +234,13 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
         </motion.div>
       </motion.div>
     </div>
+  );
+  return (
+    <>
+      <audio ref={audioRef} src="/song.mp3" loop preload="auto" playsInline muted={process.env.NODE_ENV !== 'production'} />
+      {ALBUM_TRACK && <audio ref={albumAudioRef} src={ALBUM_TRACK} crossOrigin="anonymous" loop preload="none" playsInline muted={process.env.NODE_ENV !== 'production'} onError={() => setAlbumPlaying(false)} />}
+      {!suspended && (controlHost ? createPortal(control, controlHost) : control)}
+    </>
   );
 });
 

@@ -8,11 +8,12 @@ import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
 import { GalleryImage } from './GalleryImage';
 import { GalleryComments } from './GalleryComments';
 
-export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding Album' }: {
+export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding Album', musicControlRef }: {
   pages: GalleryMediaItem[];
   onClose: () => void;
   commentThreadId: 'wedding-album' | 'photobooth-album';
   title?: string;
+  musicControlRef?: (element: HTMLDivElement | null) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -110,6 +111,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
             </div>}
           </div>
         </header>
+        {musicControlRef && <div ref={musicControlRef} className="flex min-h-12 shrink-0 items-center px-4 py-1" />}
 
         <div
           className="relative min-h-0 flex-1 touch-pan-y overflow-hidden [container-type:size]"

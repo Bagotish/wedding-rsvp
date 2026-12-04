@@ -69,6 +69,8 @@ export default function WeddingApp() {
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedGalleryMedia, setSelectedGalleryMedia] = useState<GalleryMediaItem | null>(null);
+  const [weddingFilmPlaying, setWeddingFilmPlaying] = useState(false);
+  const [musicControlHost, setMusicControlHost] = useState<HTMLDivElement | null>(null);
   const [hasSubmittedRsvp, setHasSubmittedRsvp] = useState(false);
   const [randomMessage, setRandomMessage] = useState(THANK_YOU_MESSAGES[0]);
   const [randomMessageRSVP, setRandomMessageRSVP] = useState(THANK_YOU_MESSAGES[0]);
@@ -586,7 +588,10 @@ export default function WeddingApp() {
             onSelectMoment={setSelectedItem}
             onShowToast={showToast}
             selectedGalleryMedia={selectedGalleryMedia}
-            onSelectGalleryMedia={setSelectedGalleryMedia}
+             onSelectGalleryMedia={setSelectedGalleryMedia}
+             onWeddingAlbumChange={(open) => jooxRef.current?.setWeddingAlbumOpen(open)}
+             onWeddingFilmPlaybackChange={setWeddingFilmPlaying}
+             musicControlRef={setMusicControlHost}
           />
         </div>
 
@@ -618,7 +623,7 @@ export default function WeddingApp() {
         onCloseImage={() => setSelectedImage(null)}
       />
 
-      <JooxPlayer ref={jooxRef} shouldPlay={!isCoverOpen} suspended={!!selectedGalleryMedia && isGalleryVideo(selectedGalleryMedia)} />
+      <JooxPlayer ref={jooxRef} shouldPlay={!isCoverOpen} controlHost={musicControlHost} suspended={weddingFilmPlaying || (!!selectedGalleryMedia && selectedGalleryMedia.category !== 'video' && isGalleryVideo(selectedGalleryMedia))} />
       <Snackbar isVisible={snackbar.show} message={snackbar.message} type={snackbar.type} />
       <Preloader isPreloading={isPreloading} />
     </div>
