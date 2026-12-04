@@ -415,17 +415,41 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           })}
         </div>
 
-        <footer className={`${presenting ? 'absolute inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-lg items-center justify-between bg-linear-to-t from-black/75 to-transparent px-4 pb-2 pt-6' : 'relative z-30 mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'} transition-opacity duration-300 ${presenting && !chromeVisible && !showPagePicker ? 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100' : 'opacity-100'}`}>
+        <footer className={`${presenting ? 'absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto grid w-[calc(100%-2rem)] max-w-xs grid-cols-[1fr_auto_1fr] items-center justify-items-center rounded-2xl border border-white/15 bg-[#1c1c1e]/90 px-3 py-1 backdrop-blur-md' : 'relative z-30 mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'} transition-opacity duration-300 ${presenting && !chromeVisible && !showPagePicker ? 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100' : 'opacity-100'}`}>
           <button type="button" aria-label="Previous page" disabled={reader.index === 0} onClick={() => turn(-1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
-          <button ref={pagePickerTrigger} type="button" disabled={pages.length < 2} aria-label={`Jump to page. Current: ${pageLabel}`} aria-expanded={showPagePicker} aria-controls={showPagePicker ? pagePickerId : undefined} onClick={() => { noteInteraction(); setShowPagePicker((open) => !open); }} className="inline-flex min-h-11 min-w-24 items-center justify-center gap-1 rounded-md px-2 text-xs tabular-nums text-white/80 hover:bg-white/10 focus-visible:outline-2">
+          <button ref={pagePickerTrigger} type="button" disabled={pages.length < 2} aria-label={`Jump to page. Current: ${pageLabel}`} aria-expanded={showPagePicker} aria-controls={showPagePicker ? pagePickerId : undefined} onClick={() => { noteInteraction(); setShowPagePicker((open) => !open); }} className="inline-flex min-h-11 min-w-24 items-center justify-center gap-1 rounded-md px-3 text-xs tabular-nums text-white/90 hover:bg-white/10 focus-visible:outline-2">
             <span aria-live="polite">{pageLabel}</span>
             {pages.length > 1 && <ChevronsUpDown size={14} aria-hidden="true" />}
           </button>
           <button type="button" aria-label="Next page" disabled={reader.index >= pages.length - 1} onClick={() => turn(1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronRight size={20} aria-hidden="true" />
           </button>
+          {presenting && pages.length > 1 && <input
+            type="range"
+            aria-label="Browse album pages"
+            aria-valuetext={pageLabel}
+            min={0}
+            max={pages.length - 1}
+            value={reader.index}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') return;
+              event.stopPropagation();
+              const direction = ['ArrowRight', 'ArrowUp'].includes(event.key) ? 1
+                : ['ArrowLeft', 'ArrowDown'].includes(event.key) ? -1 : 0;
+              if (!direction) return;
+              // Keep native scrubbing, but animate single-page keyboard steps.
+              event.preventDefault();
+              noteInteraction();
+              turn(direction);
+            }}
+            onChange={(event) => {
+              setReader({ index: Number(event.currentTarget.value), from: null });
+              noteInteraction();
+            }}
+            className="col-span-3 h-7 w-full cursor-pointer accent-white focus-visible:outline-2"
+          />}
           {showPagePicker && <div id={pagePickerId} role="group" aria-label="Jump to page" className="absolute inset-x-4 bottom-full mb-1 rounded-xl border border-white/15 bg-[#252525] p-2 shadow-xl" onKeyDown={(event) => {
             if (event.key !== 'Escape') return;
             event.preventDefault();
@@ -446,7 +470,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
             </div>
           </div>}
         </footer>
-        {downloadStatus && <p role="status" className={presenting ? 'absolute inset-x-0 bottom-14 z-30 px-4 text-center text-xs text-white/75' : 'px-4 pb-2 text-center text-xs text-white/75'}>{downloadStatus}</p>}
+        {downloadStatus && <p role="status" className={presenting ? 'pointer-events-none absolute inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5rem)] z-30 px-4 text-center text-xs text-white/75' : 'px-4 pb-2 text-center text-xs text-white/75'}>{downloadStatus}</p>}
         {!presenting && pages.length > 0 && <GalleryComments key={commentThreadId} mediaId={commentThreadId} />}
       </div>
     </dialog>

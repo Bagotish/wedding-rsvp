@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
+import { QuickTimeVideo } from './QuickTimeVideo';
 
 export function getDriveVideoId(src: string) {
   return src.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)(?:[/?#]|$)/)?.[1];
@@ -41,11 +42,10 @@ export function GalleryVideo({ item, className, customFullscreen = false }: {
     </div>;
   }
 
-  return <video
+  return <QuickTimeVideo
     src={isDriveGalleryItem ? `/api/gallery-video/${item.category}/${driveId}` : item.src}
     poster={item.thumbnail}
     aria-label={item.title || 'Video'}
-    controls
     controlsList={customFullscreen ? 'nofullscreen' : undefined}
     playsInline
     preload="metadata"

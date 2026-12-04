@@ -3,7 +3,7 @@
 import { useState, useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Play, Volume2, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Film, Play, X } from 'lucide-react';
 import { downloadPhoto, downloadPhotoZip } from '../../lib/photoDownloads';
 import { MotionWeddingImage } from '../WeddingImage';
 import { WeddingAlbum } from '../WeddingAlbum';
@@ -11,6 +11,7 @@ import { AlbumThumbnail } from '../AlbumThumbnail';
 import { GalleryImage } from '../GalleryImage';
 import { MediaWatermark } from '../MediaWatermark';
 import { getDriveVideoId } from '../GalleryVideo';
+import { QuickTimeVideo } from '../QuickTimeVideo';
 import { GalleryComments } from '../GalleryComments';
 import { FilmPreview } from '../FilmPreview';
 import type { GuestEntry } from '../../types/wedding';
@@ -195,7 +196,6 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
   musicControlRef: (element: HTMLDivElement | null) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
   const titleId = useId();
   const [playingItem, setPlayingItem] = useState<GalleryMediaItem | null>(detailItem.category === 'video' ? null : detailItem);
   const item = playingItem ?? detailItem;
@@ -209,7 +209,6 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
   const { preview, runtime } = getFilmRuntime(item);
   const driveFileId = getDriveVideoId(item.src);
   const driveViewUrl = item.category !== 'video' && driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
-  const [muted, setMuted] = useState(false);
   const [showPlayerActions, setShowPlayerActions] = useState(false);
   const playerActionsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [driveFailed, setDriveFailed] = useState(false);
@@ -236,7 +235,6 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
   function startFilm(film: GalleryMediaItem) {
     setUseDrive(false);
     setDriveFailed(false);
-    setMuted(false);
     setShowPlayerActions(false);
     setPlayingItem(film);
   }
@@ -253,13 +251,6 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
     setShowPlayerActions(false);
     if (playerActionsTimer.current !== null) clearTimeout(playerActionsTimer.current);
     dialogRef.current?.querySelector('[data-film-scroll]')?.scrollTo({ top: 0 });
-  }
-
-  function toggleMute() {
-    const player = videoRef.current;
-    if (!player) return;
-    player.muted = !player.muted;
-    setMuted(player.muted);
   }
 
   return (
@@ -286,27 +277,23 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
 
         {mode === 'poster' && <div ref={musicControlRef} className="mx-auto flex max-w-6xl items-center px-4 pt-2 sm:px-6" />}
 
-        <div className={mode === 'playing' ? 'relative mx-auto aspect-video max-h-[75dvh] w-full overflow-hidden bg-black' : 'relative isolate mx-auto my-3 flex min-h-[min(36rem,75dvh)] max-w-6xl flex-col justify-end overflow-hidden rounded-xl border border-white/15 bg-[#211C18] sm:my-6 sm:min-h-[min(38rem,78dvh)] sm:w-[calc(100%-3rem)] sm:justify-center'}>
+        <div onPointerDown={weddingFilmPlaying ? revealPlayerActions : undefined} onKeyDown={weddingFilmPlaying ? revealPlayerActions : undefined} className={mode === 'playing' ? 'relative mx-auto aspect-video max-h-[75dvh] w-full overflow-hidden bg-black' : 'relative isolate mx-auto my-3 flex min-h-[min(36rem,75dvh)] max-w-6xl flex-col justify-end overflow-hidden rounded-xl border border-white/15 bg-[#211C18] sm:my-6 sm:min-h-[min(38rem,78dvh)] sm:w-[calc(100%-3rem)] sm:justify-center'}>
           {mode === 'playing' ? (
             (useDrive && drivePreview && !driveFailed) ? (
               <iframe src={drivePreview} title={title} className="absolute inset-0 h-full w-full border-0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
             ) : (
-              <video
-                ref={videoRef}
+              <QuickTimeVideo
+                key={item.id}
                 src={getDriveVideoId(item.src) ? `/api/gallery-video/${item.category}/${driveFileId}` : item.src}
                 poster={item.thumbnail}
-                controls
                 autoPlay
                 playsInline
-                muted={muted}
-                onPointerDown={revealPlayerActions}
-                onKeyDown={revealPlayerActions}
                 onError={() => {
                   if (!useDrive && driveFileId) openDrivePlayer();
                   else if (driveFileId) setDriveFailed(true);
                    else if (item.category === 'video') setPlayingItem(null);
                 }}
-                className="absolute inset-0 h-full w-full bg-black object-contain"
+                className="h-full w-full"
               />
             )
           ) : (
@@ -331,11 +318,10 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
               </div>
             </>
           )}
-          {mode === 'playing' && <MediaWatermark tone="light" positionClass="bottom-3 right-3" />}
-          {mode === 'playing' && !useDrive && item.category === 'video' && showPlayerActions && (
-            <div onPointerDown={revealPlayerActions} onKeyDown={revealPlayerActions} className="absolute right-2 top-2 z-10 flex gap-2">
-              <button type="button" onClick={toggleMute} aria-label={muted ? 'Unmute film' : 'Mute film'} className="grid size-11 place-items-center rounded-full bg-black/70 text-white"><Volume2 size={19} aria-hidden="true" className={muted ? 'opacity-40' : ''} /></button>
-              {driveFileId && <button type="button" onClick={openDrivePlayer} className="rounded-full bg-black/70 px-3 text-xs font-semibold text-white">Drive player</button>}
+          {mode === 'playing' && useDrive && <MediaWatermark tone="light" positionClass="bottom-3 right-3" />}
+          {weddingFilmPlaying && !useDrive && driveFileId && showPlayerActions && (
+            <div className="absolute right-2 top-2 z-10 flex gap-2">
+              <button type="button" onClick={openDrivePlayer} className="min-h-11 rounded-full bg-black/70 px-3 text-xs font-semibold text-white">Drive player</button>
             </div>
           )}
         </div>
