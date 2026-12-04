@@ -320,12 +320,12 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           transform: 'translate(-50%, -50%) rotate(90deg)',
         } satisfies CSSProperties) : undefined}
       >
-        <header className={`${presenting ? 'absolute inset-x-0 top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-linear-to-b from-black/75 to-transparent px-4 pb-4' : 'grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 px-4 pb-2'} transition-opacity duration-300 ${presenting && !chromeVisible ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
-          <button type="button" onClick={onClose} aria-label="Close album" className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
+        <header className={presenting ? 'pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-end gap-1 px-3 pt-[max(0.25rem,env(safe-area-inset-top))]' : 'grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-2 px-4'}>
+          <button type="button" onClick={onClose} aria-label="Close album" className={`grid size-11 shrink-0 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 ${presenting ? `order-last bg-black/55 transition-opacity duration-300 focus-visible:pointer-events-auto focus-visible:opacity-100 ${chromeVisible || showDownloads ? 'pointer-events-auto' : 'opacity-0'}` : ''}`}>
             <X size={22} aria-hidden="true" />
           </button>
-          <h2 id={titleId} className="text-sm font-medium">{title}</h2>
-          <div className="relative z-20 flex items-center justify-self-end">
+          <h2 id={titleId} className={presenting ? `sr-only text-sm font-medium lg:not-sr-only lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:rounded-full lg:bg-black/55 lg:px-3 lg:py-1 lg:transition-opacity lg:duration-300 ${chromeVisible || showDownloads ? '' : 'opacity-0'}` : 'text-sm font-medium'}>{title}</h2>
+          <div className={presenting ? `absolute left-3 top-full z-20 flex items-center rounded-lg bg-black/55 transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 sm:top-[max(0.25rem,env(safe-area-inset-top))] ${chromeVisible || showDownloads ? 'pointer-events-auto' : 'opacity-0'}` : 'relative z-20 flex items-center justify-self-end'}>
             <button type="button" aria-label={presenting ? 'Exit presentation mode' : 'Presentation mode'} aria-pressed={presenting} onClick={togglePresentation} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
               <Presentation size={20} aria-hidden="true" />
             </button>
@@ -333,14 +333,14 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
               <button type="button" aria-label="Album download options" aria-expanded={showDownloads} aria-controls={showDownloads ? downloadMenuId : undefined} onClick={() => setShowDownloads((open) => !open)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
                 <Download size={20} aria-hidden="true" />
               </button>
-              {showDownloads && <div id={downloadMenuId} className="absolute right-0 top-full mt-1 w-48 rounded-lg border border-white/15 bg-[#252525] p-1 text-sm shadow-lg">
+              {showDownloads && <div id={downloadMenuId} className={`absolute top-full mt-1 w-48 rounded-lg border border-white/15 bg-[#252525] p-1 text-sm shadow-lg ${presenting ? 'left-0' : 'right-0'}`}>
                 <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(false)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download page</button>
                 <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(true)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download album (ZIP)</button>
               </div>}
             </div>
           </div>
+          {musicControlRef && <div ref={musicControlRef} className={presenting ? 'pointer-events-auto flex min-h-12 items-center' : 'col-span-full flex min-h-12 items-center border-t border-white/10 py-1'} />}
         </header>
-        {musicControlRef && <div ref={musicControlRef} className={presenting ? `absolute bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+4.25rem))] left-4 z-30 flex min-h-12 items-center transition-opacity duration-300 ${chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}` : 'flex min-h-12 shrink-0 items-center px-4 py-1'} />}
         {presenting && fullscreenHint && <p className={`absolute inset-x-0 top-[max(6.5rem,calc(env(safe-area-inset-top)+6.25rem))] z-20 mx-auto w-fit rounded-full bg-black/55 px-3 py-1 text-center text-[11px] tracking-wide text-white/80 backdrop-blur-sm transition-opacity duration-300 ${chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>Tip: add to Home Screen for true fullscreen.</p>}
 
         <div
