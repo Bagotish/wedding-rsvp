@@ -70,6 +70,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   musicControlRef?: (element: HTMLDivElement | null) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const titleId = useId();
   const reduceMotion = useReducedMotion();
@@ -79,6 +80,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   const [downloadStatus, setDownloadStatus] = useState('');
   const [idleKey, setIdleKey] = useState(0);
   const [presenting, setPresenting] = useState(false);
+  const presentingRef = useRef(false);
   const [rotateFallback, setRotateFallback] = useState(false);
   const [fullscreenHint, setFullscreenHint] = useState(false);
   const downloadMenuId = useId();
@@ -122,6 +124,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
         return;
       }
       setPresenting(false);
+      presentingRef.current = false;
       setRotateFallback(false);
       setFullscreenHint(false);
       screenOrientation()?.unlock?.();
@@ -157,23 +160,38 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
     setIdleKey((key) => key + 1);
   }
 
+  async function tryFullscreen(target: FullscreenTarget | null, timeout = 1000) {
+    if (!target) return false;
+    try {
+      const result = await Promise.race([
+        requestFullscreen(target),
+        new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), timeout)),
+      ]);
+      return result && !!currentFullscreenElement();
+    } catch {
+      return false;
+    }
+  }
+
   async function enterPresentation() {
     setPresenting(true);
+    presentingRef.current = true;
     setFullscreenHint(false);
-    let requested = false;
-    const root = document.documentElement as FullscreenTarget;
-    try {
-      requested = await requestFullscreen(root);
-    } catch {
-      // Some browsers only allow the dialog itself to enter fullscreen.
-    }
-    if (!requested && dialogRef.current) {
-      try {
-        requested = await requestFullscreen(dialogRef.current as FullscreenTarget);
-      } catch {
-        // Keep the full-viewport presentation layout as the fallback.
+    const dialog = dialogRef.current;
+    const primary = tryFullscreen(dialog);
+
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      const orientation = screenOrientation();
+      if (orientation?.lock) {
+        try {
+          await orientation.lock('landscape');
+        } catch {
+          setRotateFallback(window.innerHeight > window.innerWidth);
+        }
       }
     }
+
+    const requested = (await primary) || (await tryFullscreen(shellRef.current)) || (await tryFullscreen(document.documentElement as FullscreenTarget));
     if (!requested) {
       if (window.matchMedia('(pointer: coarse)').matches && !isStandalone()) setFullscreenHint(true);
       window.scrollTo(0, 1);
@@ -182,18 +200,11 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
         if (window.matchMedia('(pointer: coarse)').matches && !isStandalone() && !currentFullscreenElement()) setFullscreenHint(true);
       }, 400);
     }
-    if (!window.matchMedia('(pointer: coarse)').matches) return;
-    const orientation = screenOrientation();
-    if (!orientation?.lock) return;
-    try {
-      await orientation.lock('landscape');
-    } catch {
-      setRotateFallback(window.innerHeight > window.innerWidth);
-    }
   }
 
   async function exitPresentation() {
     setPresenting(false);
+    presentingRef.current = false;
     setRotateFallback(false);
     setFullscreenHint(false);
     screenOrientation()?.unlock?.();
@@ -247,7 +258,24 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      onCancel={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        if (presentingRef.current) void exitPresentation();
+        else onClose();
+      }}
+      onClose={() => {
+        if (!presentingRef.current) return;
+        presentingRef.current = false;
+        setPresenting(false);
+        setRotateFallback(false);
+        setFullscreenHint(false);
+        screenOrientation()?.unlock?.();
+        window.setTimeout(() => {
+          const dialog = dialogRef.current;
+          if (dialog && !dialog.open) dialog.showModal();
+        }, 0);
+      }}
       onPointerDown={noteInteraction}
       onWheel={noteInteraction}
       onKeyDown={(event) => {
@@ -260,6 +288,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-[#141414] p-0 text-white backdrop:bg-[#141414]"
     >
       <div
+        ref={shellRef}
         className="relative flex h-full flex-col pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))]"
         style={rotateFallback ? ({
           position: 'fixed',
