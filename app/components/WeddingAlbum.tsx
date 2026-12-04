@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Download, Presentation, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Presentation, RotateCw, X } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
 import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
 import { GalleryImage } from './GalleryImage';
@@ -83,6 +83,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   const presentingRef = useRef(false);
   const [chromeVisible, setChromeVisible] = useState(true);
   const chromeTimer = useRef(0);
+  const [autoLandscape, setAutoLandscape] = useState(false);
   const [rotateFallback, setRotateFallback] = useState(false);
   const [fullscreenHint, setFullscreenHint] = useState(false);
   const downloadMenuId = useId();
@@ -128,6 +129,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       }
       setPresenting(false);
       presentingRef.current = false;
+      setAutoLandscape(false);
       setRotateFallback(false);
       setFullscreenHint(false);
       screenOrientation()?.unlock?.();
@@ -146,18 +148,23 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   }, []);
 
   useEffect(() => {
-    if (!presenting) return;
+    if (!presenting || !autoLandscape) return;
     function syncFallback() {
-      setRotateFallback(window.matchMedia('(pointer: coarse)').matches && window.innerHeight > window.innerWidth);
+      setRotateFallback(window.innerHeight > window.innerWidth);
     }
+    const orientation = screenOrientation();
     syncFallback();
+    if (currentFullscreenElement() && orientation?.lock) {
+      void orientation.lock('landscape').catch(() => {});
+    }
     window.addEventListener('resize', syncFallback);
     window.addEventListener('orientationchange', syncFallback);
     return () => {
+      orientation?.unlock?.();
       window.removeEventListener('resize', syncFallback);
       window.removeEventListener('orientationchange', syncFallback);
     };
-  }, [presenting]);
+  }, [presenting, autoLandscape]);
 
   function noteInteraction() {
     setIdleKey((key) => key + 1);
@@ -200,17 +207,6 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
     const dialog = dialogRef.current;
     const primary = tryFullscreen(dialog);
 
-    if (window.matchMedia('(pointer: coarse)').matches) {
-      const orientation = screenOrientation();
-      if (orientation?.lock) {
-        try {
-          await orientation.lock('landscape');
-        } catch {
-          setRotateFallback(window.innerHeight > window.innerWidth);
-        }
-      }
-    }
-
     const requested = (await primary) || (await tryFullscreen(shellRef.current)) || (await tryFullscreen(document.documentElement as FullscreenTarget));
     if (!requested) {
       if (window.matchMedia('(pointer: coarse)').matches && !isStandalone()) setFullscreenHint(true);
@@ -225,6 +221,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   async function exitPresentation() {
     setPresenting(false);
     presentingRef.current = false;
+    setAutoLandscape(false);
     setRotateFallback(false);
     setFullscreenHint(false);
     screenOrientation()?.unlock?.();
@@ -235,6 +232,12 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
     noteInteraction();
     if (presenting) void exitPresentation();
     else void enterPresentation();
+  }
+
+  function toggleLandscape() {
+    noteInteraction();
+    if (autoLandscape) setRotateFallback(false);
+    setAutoLandscape(!autoLandscape);
   }
 
   function turn(direction: number) {
@@ -271,7 +274,10 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
     const end = event.changedTouches[0];
     if (!start || !end) return;
     const dx = end.clientX - start.x;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(end.clientY - start.y)) turn(dx < 0 ? 1 : -1);
+    const dy = end.clientY - start.y;
+    const horizontal = rotateFallback ? dy : dx;
+    const vertical = rotateFallback ? dx : dy;
+    if (Math.abs(horizontal) > 45 && Math.abs(horizontal) > Math.abs(vertical)) turn(horizontal < 0 ? 1 : -1);
   }
 
   return (
@@ -288,6 +294,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
         if (!presentingRef.current) return;
         presentingRef.current = false;
         setPresenting(false);
+        setAutoLandscape(false);
         setRotateFallback(false);
         setFullscreenHint(false);
         screenOrientation()?.unlock?.();
@@ -326,6 +333,9 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           </button>
           <h2 id={titleId} className={presenting ? `sr-only text-sm font-medium lg:not-sr-only lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:rounded-full lg:bg-black/55 lg:px-3 lg:py-1 lg:transition-opacity lg:duration-300 ${chromeVisible || showDownloads ? '' : 'opacity-0'}` : 'text-sm font-medium'}>{title}</h2>
           <div className={presenting ? `absolute right-3 top-[max(0.25rem,env(safe-area-inset-top))] z-20 flex items-center rounded-lg bg-black/55 transition-opacity duration-300 focus-within:pointer-events-auto focus-within:opacity-100 ${chromeVisible || showDownloads ? 'pointer-events-auto' : 'opacity-0'}` : 'relative z-20 flex items-center justify-self-end'}>
+            {presenting && <button type="button" aria-label="Auto landscape" title={autoLandscape ? 'Turn off auto landscape' : 'Auto landscape'} aria-pressed={autoLandscape} onClick={toggleLandscape} className={`grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 ${autoLandscape ? 'bg-white/20 text-white' : ''}`}>
+              <RotateCw size={20} aria-hidden="true" />
+            </button>}
             <button type="button" aria-label={presenting ? 'Exit presentation mode' : 'Presentation mode'} aria-pressed={presenting} onClick={togglePresentation} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
               <Presentation size={20} aria-hidden="true" />
             </button>
