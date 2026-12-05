@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, ChevronsUpDown, Download, Presentation, RotateCw, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsUpDown, Download, Pause, Play, Presentation, RotateCw, X } from 'lucide-react';
 import type { GalleryMediaItem } from '../data/postWeddingGallery';
 import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
 import { GalleryImage } from './GalleryImage';
@@ -76,6 +76,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   const reduceMotion = useReducedMotion();
   const [reader, setReader] = useState<{ index: number; from: number | null }>({ index: 0, from: null });
   const [showPagePicker, setShowPagePicker] = useState(false);
+  const [autoAdvancePaused, setAutoAdvancePaused] = useState(false);
   const pagePickerTrigger = useRef<HTMLButtonElement>(null);
   const currentPageOption = useRef<HTMLButtonElement>(null);
   const pagePickerId = useId();
@@ -116,7 +117,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   }, [previousSrc, nextSrc]);
 
   useEffect(() => {
-    if (showDownloads || showPagePicker || pages.length < 2) return;
+    if (autoAdvancePaused || showDownloads || showPagePicker || pages.length < 2) return;
     const timer = window.setTimeout(() => {
       setReader((current) => {
         if (current.from !== null) return current;
@@ -125,7 +126,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
       });
     }, AUTO_ADVANCE_MS);
     return () => window.clearTimeout(timer);
-  }, [idleKey, pages.length, reader.from, reader.index, reduceMotion, showDownloads, showPagePicker]);
+  }, [autoAdvancePaused, idleKey, pages.length, reader.from, reader.index, reduceMotion, showDownloads, showPagePicker]);
 
   useEffect(() => {
     if (showPagePicker) currentPageOption.current?.focus();
@@ -415,13 +416,19 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
           })}
         </div>
 
-        <footer className={`${presenting ? 'absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto grid w-[calc(100%-2rem)] max-w-xs grid-cols-[1fr_auto_1fr] items-center justify-items-center rounded-2xl border border-white/15 bg-[#1c1c1e]/90 px-3 py-1 backdrop-blur-md' : 'relative z-30 mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'} transition-opacity duration-300 ${presenting && !chromeVisible && !showPagePicker ? 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100' : 'opacity-100'}`}>
+        <footer className={`${presenting ? 'absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto grid w-[calc(100%-2rem)] max-w-xs grid-cols-[1fr_auto_auto_1fr] items-center justify-items-center rounded-2xl border border-white/15 bg-[#1c1c1e]/90 px-3 py-1 backdrop-blur-md' : 'relative z-30 mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4'} transition-opacity duration-300 ${presenting && !chromeVisible && !showPagePicker ? 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100' : 'opacity-100'}`}>
           <button type="button" aria-label="Previous page" disabled={reader.index === 0} onClick={() => turn(-1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
           <button ref={pagePickerTrigger} type="button" disabled={pages.length < 2} aria-label={`Jump to page. Current: ${pageLabel}`} aria-expanded={showPagePicker} aria-controls={showPagePicker ? pagePickerId : undefined} onClick={() => { noteInteraction(); setShowPagePicker((open) => !open); }} className="inline-flex min-h-11 min-w-24 items-center justify-center gap-1 rounded-md px-3 text-xs tabular-nums text-white/90 hover:bg-white/10 focus-visible:outline-2">
             <span aria-live="polite">{pageLabel}</span>
             {pages.length > 1 && <ChevronsUpDown size={14} aria-hidden="true" />}
+          </button>
+          <button type="button" disabled={pages.length < 2} aria-label={autoAdvancePaused ? 'Resume album auto-advance' : 'Pause album auto-advance'} title={autoAdvancePaused ? 'Resume auto-advance' : 'Pause auto-advance'} onClick={() => {
+            noteInteraction();
+            setAutoAdvancePaused((paused) => !paused);
+          }} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
+            {autoAdvancePaused ? <Play size={18} fill="currentColor" aria-hidden="true" /> : <Pause size={18} fill="currentColor" aria-hidden="true" />}
           </button>
           <button type="button" aria-label="Next page" disabled={reader.index >= pages.length - 1} onClick={() => turn(1)} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30">
             <ChevronRight size={20} aria-hidden="true" />
@@ -448,7 +455,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
               setReader({ index: Number(event.currentTarget.value), from: null });
               noteInteraction();
             }}
-            className="col-span-3 h-7 w-full cursor-pointer accent-white focus-visible:outline-2"
+            className="col-span-full h-7 w-full cursor-pointer accent-white focus-visible:outline-2"
           />}
           {showPagePicker && <div id={pagePickerId} role="group" aria-label="Jump to page" className="absolute inset-x-4 bottom-full mb-1 rounded-xl border border-white/15 bg-[#252525] p-2 shadow-xl" onKeyDown={(event) => {
             if (event.key !== 'Escape') return;
