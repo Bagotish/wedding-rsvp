@@ -38,6 +38,7 @@ interface WishesMomentsSectionProps {
   selectedGalleryMedia: GalleryMediaItem | null;
   onSelectGalleryMedia: (item: GalleryMediaItem | null) => void;
   onWeddingAlbumChange: (open: boolean) => void;
+  onPhotoboothAlbumChange: (open: boolean) => void;
   onWeddingFilmPlaybackChange: (playing: boolean) => void;
   musicControlRef: (element: HTMLDivElement | null) => void;
 }
@@ -364,6 +365,7 @@ export function WishesMomentsSection({
   selectedGalleryMedia,
   onSelectGalleryMedia,
   onWeddingAlbumChange,
+  onPhotoboothAlbumChange,
   onWeddingFilmPlaybackChange,
   musicControlRef,
 }: WishesMomentsSectionProps) {
@@ -859,7 +861,7 @@ export function WishesMomentsSection({
                   )}
                   {galleryCategory === null && photoboothCover && (
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="photobooth-album-title">
-                      <button type="button" onClick={() => setPhotoboothAlbumOpen(true)} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
+                      <button type="button" onClick={() => { onPhotoboothAlbumChange(true); setPhotoboothAlbumOpen(true); }} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
                         <span className="relative aspect-6250/4419 w-[46%] shrink-0 overflow-hidden rounded-md">
                           <GalleryImage src={photoboothCover.thumbnail || photoboothCover.src} fallbackSrc={photoboothCover.src} alt="" loading="lazy" fitToFrame />
                         </span>
@@ -921,7 +923,7 @@ export function WishesMomentsSection({
       )}
 
       {albumOpen && albumCover && <WeddingAlbum pages={albumPages} commentThreadId="wedding-album" musicControlRef={musicControlRef} onClose={() => { onWeddingAlbumChange(false); setAlbumOpen(false); }} />}
-      {photoboothAlbumOpen && photoboothCover && <WeddingAlbum title="Photobooth Album" pages={photoboothPages} commentThreadId="photobooth-album" musicControlRef={musicControlRef} onClose={() => setPhotoboothAlbumOpen(false)} />}
+      {photoboothAlbumOpen && photoboothCover && <WeddingAlbum title="Photobooth Album" pages={photoboothPages} commentThreadId="photobooth-album" musicControlRef={musicControlRef} onClose={() => { onPhotoboothAlbumChange(false); setPhotoboothAlbumOpen(false); }} />}
 
       {selectedGalleryMedia && isGalleryVideo(selectedGalleryMedia) && (
         <WeddingFilmPlayer

@@ -590,6 +590,7 @@ export default function WeddingApp() {
             selectedGalleryMedia={selectedGalleryMedia}
              onSelectGalleryMedia={setSelectedGalleryMedia}
              onWeddingAlbumChange={(open) => jooxRef.current?.setWeddingAlbumOpen(open)}
+             onPhotoboothAlbumChange={(open) => jooxRef.current?.setPhotoboothAlbumOpen(open)}
              onWeddingFilmPlaybackChange={setWeddingFilmPlaying}
              musicControlRef={setMusicControlHost}
           />

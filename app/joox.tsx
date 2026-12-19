@@ -16,9 +16,11 @@ export interface JooxPlayerHandle {
   playAudio: () => Promise<void>;
   pauseAudio: () => void;
   setWeddingAlbumOpen: (open: boolean) => void;
+  setPhotoboothAlbumOpen: (open: boolean) => void;
 }
 
 const ALBUM_TRACK = process.env.NEXT_PUBLIC_WEDDING_ALBUM_MUSIC_URL || '/wedding-album.mp3';
+const PHOTOBOOTH_ALBUM_TRACK = process.env.NEXT_PUBLIC_PHOTOBOOTH_ALBUM_MUSIC_URL || '/she-will-be-loved.mp3';
 const FADE_OUT_MS = 800;
 const FADE_IN_MS = 1400;
 const TRACK_BUFFER_MS = 2000;
@@ -32,9 +34,12 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [albumOpen, setAlbumOpen] = useState(false);
+  const [photoboothAlbumOpen, setPhotoboothAlbumOpenState] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const albumAudioRef = useRef<HTMLAudioElement | null>(null);
+  const photoboothAlbumAudioRef = useRef<HTMLAudioElement | null>(null);
   const [albumPlaying, setAlbumPlaying] = useState(false);
+  const [photoboothAlbumPlaying, setPhotoboothAlbumPlaying] = useState(false);
   const albumOpenRef = useRef(false);
   const audioContext = useRef<AudioContext | null>(null);
   const gains = useRef(new Map<HTMLAudioElement, GainNode>());
@@ -51,7 +56,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
       const context = audioContext.current ?? (typeof AudioContext !== 'undefined' ? new AudioContext() : null);
       if (!context) return;
       audioContext.current = context;
-      for (const audio of [audioRef.current, albumAudioRef.current]) {
+      for (const audio of [audioRef.current, albumAudioRef.current, photoboothAlbumAudioRef.current]) {
         if (!audio || gains.current.has(audio)) continue;
         const gain = context.createGain();
         gain.gain.value = audio.paused ? 0 : audio.volume;
@@ -64,7 +69,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   }
 
   const playAudio = async () => {
-    const audio = albumPlaying ? albumAudioRef.current : audioRef.current;
+    const audio = albumPlaying ? albumAudioRef.current : photoboothAlbumPlaying ? photoboothAlbumAudioRef.current : audioRef.current;
     if (!audio || suspended) return;
 
     try {
@@ -94,6 +99,8 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
       setAlbumPlaying(false);
       return;
     }
+    setPhotoboothAlbumOpenState(false);
+    setPhotoboothAlbumPlaying(false);
     const audio = albumAudioRef.current;
     if (!audio) return;
 
@@ -106,7 +113,24 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
     setIsPlaying(true);
   }
 
-  useImperativeHandle(ref, () => ({ playAudio, pauseAudio, setWeddingAlbumOpen }));
+  function setPhotoboothAlbumOpen(open: boolean) {
+    setPhotoboothAlbumOpenState(open);
+    setPhotoboothAlbumPlaying(open);
+    if (!open) {
+      setIsExpanded(false);
+      return;
+    }
+    setAlbumOpen(false);
+    setAlbumPlaying(false);
+    const audio = photoboothAlbumAudioRef.current;
+    if (!audio) return;
+    unlockAudio();
+    audio.muted = isLocalAudioMuted();
+    void audio.play().catch(() => {});
+    setIsPlaying(true);
+  }
+
+  useImperativeHandle(ref, () => ({ playAudio, pauseAudio, setWeddingAlbumOpen, setPhotoboothAlbumOpen }));
 
 
   useEffect(() => {
@@ -121,8 +145,8 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
   }, [shouldPlay]);
 
   useEffect(() => {
-    const tracks = { original: audioRef.current, album: albumAudioRef.current };
-    const desired = shouldPlay && isPlaying && !suspended ? (albumPlaying ? 'album' : 'original') : null;
+    const tracks = { original: audioRef.current, album: albumAudioRef.current, photobooth: photoboothAlbumAudioRef.current };
+    const desired = shouldPlay && isPlaying && !suspended ? (albumPlaying ? 'album' : photoboothAlbumPlaying ? 'photobooth' : 'original') : null;
     let cancelled = false;
     let frame = 0;
     let timer = 0;
@@ -174,13 +198,13 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);
     };
-  }, [albumPlaying, isPlaying, shouldPlay, suspended]);
+  }, [albumPlaying, photoboothAlbumPlaying, isPlaying, shouldPlay, suspended]);
 
   useEffect(() => () => {
     const context = audioContext.current;
     if (context && context.state !== 'closed') void context.close().catch(() => {});
   }, []);
-  const expanded = isExpanded || albumOpen;
+  const expanded = isExpanded || albumOpen || photoboothAlbumOpen;
   const control = (
     <div className={controlHost ? 'relative z-20 flex h-[44px] items-center' : 'fixed top-8 left-8 z-[101] flex h-[44px] items-center'}>
       <motion.div
@@ -233,7 +257,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
           <div className="flex items-center ml-3 pr-2">
             <div className="flex flex-col mr-4 whitespace-nowrap">
               <span className="text-[8px] font-black uppercase tracking-[0.15em] text-[#4A443F] leading-none mb-1 text-nowrap">
-                {albumPlaying ? 'How Deep Is Your Love' : 'If you love me for me'}
+                {albumPlaying ? 'How Deep Is Your Love' : photoboothAlbumPlaying ? 'She Will Be Loved' : 'If you love me for me'}
               </span>
               <span className="text-[7px] font-bold uppercase tracking-widest text-[#A39584]/60 leading-none">
                 {isPlaying ? 'Now Playing' : 'Paused'}
@@ -263,6 +287,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
     <>
       <audio ref={audioRef} src="/song.mp3" loop preload="auto" playsInline muted={process.env.NODE_ENV !== 'production'} />
       {ALBUM_TRACK && <audio ref={albumAudioRef} src={ALBUM_TRACK} crossOrigin="anonymous" loop preload="none" playsInline muted={process.env.NODE_ENV !== 'production'} onError={() => setAlbumPlaying(false)} />}
+      {PHOTOBOOTH_ALBUM_TRACK && <audio ref={photoboothAlbumAudioRef} src={PHOTOBOOTH_ALBUM_TRACK} crossOrigin="anonymous" loop preload="none" playsInline muted={process.env.NODE_ENV !== 'production'} onError={() => setPhotoboothAlbumPlaying(false)} />}
       {!suspended && (controlHost ? createPortal(control, controlHost) : control)}
     </>
   );
