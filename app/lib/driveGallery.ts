@@ -5,7 +5,7 @@ const DRIVE_FOLDERS = {
   nikah: process.env.GOOGLE_DRIVE_NIKAH_FOLDER_ID || '1Uf8DMK8JrfKAitmUhj0SdQO7hf8GV9dW',
   sanding: process.env.GOOGLE_DRIVE_SANDING_FOLDER_ID || '1XrZQcC6iIsvXBFdKeRJ6pNuzlO3lF6WS',
   prewedding: process.env.GOOGLE_DRIVE_PREWEDDING_FOLDER_ID || '1XZSsSDyIpSUw2SF4YdJadzsxg5H7ctuN',
-  album: process.env.GOOGLE_DRIVE_ALBUM_FOLDER_ID || '1szd77QeWfw8Bod84K53Lkeyc8jGIalf9',
+  album: process.env.GOOGLE_DRIVE_ALBUM_FOLDER_ID || '1NiP6W6yzSMXoKL75KrYHD8fq7a9qx86l',
   'photobooth-album': process.env.GOOGLE_DRIVE_PHOTOBOOTH_ALBUM_FOLDER_ID || '1HY5BqloKrHR9Eve5p8rCxBKVm5w5eHbV',
   video:
     process.env.GOOGLE_DRIVE_VIDEO_FOLDER_ID ||
