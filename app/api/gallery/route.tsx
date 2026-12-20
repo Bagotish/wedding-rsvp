@@ -5,9 +5,6 @@ import type { GalleryCategory } from '../../data/postWeddingGallery';
 
 export async function GET() {
   try {
-    const source = process.env.GALLERY_MEDIA_SOURCE;
-    if (source === 'drive') return NextResponse.json(await getGalleryItems());
-
     // Albums moved to Cloudinary first; the remaining categories stay on Drive
     // until their migration is explicitly requested.
     const cloudinaryCategories: GalleryCategory[] = ['album', 'photobooth-album'];
