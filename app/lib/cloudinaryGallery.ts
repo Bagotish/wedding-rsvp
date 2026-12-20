@@ -1,0 +1,95 @@
+import cloudinary from 'cloudinary';
+import type { GalleryMediaItem, GalleryCategory } from '../data/postWeddingGallery';
+
+const categories: GalleryCategory[] = [
+  'video',
+  'nikah',
+  'sanding',
+  'prewedding',
+  'album',
+  'photobooth',
+  'photobooth-album',
+];
+
+function configured() {
+  return Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+      process.env.CLOUDINARY_API_KEY &&
+      process.env.CLOUDINARY_API_SECRET
+  );
+}
+
+function setup() {
+  cloudinary.v2.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+}
+
+async function resources(resourceType: 'image' | 'video', prefix: string) {
+  const result: Array<Record<string, unknown>> = [];
+  let nextCursor: string | undefined;
+
+  do {
+    const page = await cloudinary.v2.api.resources({
+      type: 'upload',
+      resource_type: resourceType,
+      prefix,
+      max_results: 500,
+      ...(nextCursor ? { next_cursor: nextCursor } : {}),
+    });
+    result.push(...(page.resources ?? []));
+    nextCursor = page.next_cursor;
+  } while (nextCursor);
+
+  return result;
+}
+
+function toItem(resource: Record<string, unknown>, resourceType: 'image' | 'video', category: GalleryCategory): GalleryMediaItem {
+  const publicId = String(resource.public_id);
+  const parts = publicId.split('/');
+  const sessionName = category === 'photobooth' && parts.length > 2 ? parts[1] : undefined;
+  const title = String(resource.display_name || parts.at(-1) || publicId);
+  const thumbnail = resourceType === 'video'
+    ? cloudinary.v2.url(publicId, {
+        resource_type: 'video',
+        secure: true,
+        format: 'jpg',
+        transformation: [{ width: 900, height: 900, crop: 'fill', quality: 'auto' }],
+      })
+    : String(resource.secure_url);
+
+  return {
+    id: `cloudinary-${resourceType}-${publicId}`,
+    category,
+    mediaType: resourceType,
+    session: sessionName ? { id: sessionName, name: sessionName } : undefined,
+    title,
+    src: String(resource.secure_url),
+    thumbnail: String(thumbnail),
+    image_url: String(resource.secure_url),
+  } as GalleryMediaItem & { image_url: string; name: string };
+}
+
+export async function getCloudinaryGalleryItems(
+  requestedCategories: GalleryCategory[] = categories
+): Promise<GalleryMediaItem[]> {
+  if (!configured()) return [];
+  setup();
+
+  const output: GalleryMediaItem[] = [];
+  for (const category of requestedCategories) {
+    const [images, videos] = await Promise.all([
+      resources('image', `${category}/`),
+      resources('video', `${category}/`),
+    ]);
+    output.push(
+      ...images.map((item) => toItem(item, 'image', category)),
+      ...videos.map((item) => toItem(item, 'video', category)),
+    );
+  }
+
+  return output.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+}
