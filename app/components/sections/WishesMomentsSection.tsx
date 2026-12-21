@@ -117,10 +117,10 @@ const COLLECTION_PREVIEW_IDS: Partial<Record<PhotoCollection, string[]>> = {
 const PHOTO_COLLECTIONS: { id: PhotoCollection; label: string }[] = [
   { id: 'nikah', label: 'Nikah' },
   { id: 'sanding', label: 'Sanding' },
-  { id: 'prewedding', label: 'Prewedding' },
   { id: 'photobooth', label: 'Photobooth' },
-  { id: 'tunang', label: 'Tunang' },
   { id: 'photobooth-2', label: 'Photobooth 2' },
+  { id: 'prewedding', label: 'Prewedding' },
+  { id: 'tunang', label: 'Tunang' },
 ];
 
 function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloading, onPrevious, onNext, position, musicControlRef }: {
