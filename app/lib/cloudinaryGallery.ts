@@ -77,6 +77,7 @@ function toItem(resource: Record<string, unknown>, resourceType: 'image' | 'vide
   const parts = publicId.split('/');
   const sessionName = category === 'photobooth' && parts.length > 2 ? parts[1] : undefined;
   const title = String(resource.display_name || parts.at(-1) || publicId);
+  const source = String(resource.secure_url);
   const thumbnail = resourceType === 'video'
     ? cloudinary.v2.url(publicId, {
         resource_type: 'video',
@@ -84,7 +85,10 @@ function toItem(resource: Record<string, unknown>, resourceType: 'image' | 'vide
         format: 'jpg',
         transformation: [{ width: 900, height: 900, crop: 'fill', quality: 'auto' }],
       })
-    : String(resource.secure_url);
+    : cloudinary.v2.url(publicId, {
+        secure: true,
+        transformation: [{ width: 900, height: 900, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
+      });
 
   return {
     id: `cloudinary-${resourceType}-${publicId}`,
@@ -92,9 +96,9 @@ function toItem(resource: Record<string, unknown>, resourceType: 'image' | 'vide
     mediaType: resourceType,
     session: sessionName ? { id: sessionName, name: sessionName } : undefined,
     title,
-    src: String(resource.secure_url),
+    src: source,
     thumbnail: String(thumbnail),
-    image_url: String(resource.secure_url),
+    image_url: source,
   } as GalleryMediaItem & { image_url: string; name: string };
 }
 
