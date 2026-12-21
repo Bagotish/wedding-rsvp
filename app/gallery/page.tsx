@@ -13,7 +13,7 @@ import {
   type GalleryMediaItem,
 } from '../data/postWeddingGallery';
 
-type FilterTab = 'all' | Exclude<GalleryCategory, 'album' | 'photobooth-album'>;
+type FilterTab = 'all' | Exclude<GalleryCategory, 'album' | 'photobooth-album' | 'tunang' | 'photobooth-2'>;
 
 const TABS: { id: FilterTab; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -42,7 +42,7 @@ export default function GalleryPage() {
       });
   }, []);
 
-  const allItems = useMemo(() => [...POST_WEDDING_MEDIA, ...driveItems].filter(({ category }) => category !== 'album' && category !== 'photobooth-album'), [driveItems]);
+  const allItems = useMemo(() => [...POST_WEDDING_MEDIA, ...driveItems].filter(({ category }) => !['album', 'photobooth-album', 'tunang', 'photobooth-2'].includes(category)), [driveItems]);
 
   const filteredItems = useMemo(() => {
     if (activeTab === 'all') return allItems;

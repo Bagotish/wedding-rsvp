@@ -1,4 +1,4 @@
-export type GalleryCategory = 'photobooth' | 'nikah' | 'sanding' | 'prewedding' | 'video' | 'album' | 'photobooth-album';
+export type GalleryCategory = 'photobooth' | 'nikah' | 'sanding' | 'prewedding' | 'video' | 'album' | 'photobooth-album' | 'tunang' | 'photobooth-2';
 
 export interface GalleryMediaItem {
   id: string;

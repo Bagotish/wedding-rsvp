@@ -65,7 +65,7 @@ async function exitFullscreen() {
 export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding Album', musicControlRef }: {
   pages: GalleryMediaItem[];
   onClose: () => void;
-  commentThreadId: 'wedding-album' | 'photobooth-album';
+  commentThreadId: string;
   title?: string;
   musicControlRef?: (element: HTMLDivElement | null) => void;
 }) {

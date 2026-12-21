@@ -7,7 +7,7 @@ export async function GET() {
   try {
     // Albums moved to Cloudinary first; the remaining categories stay on Drive
     // until their migration is explicitly requested.
-    const cloudinaryCategories: GalleryCategory[] = ['album', 'photobooth-album'];
+    const cloudinaryCategories: GalleryCategory[] = ['album', 'photobooth-album', 'tunang', 'photobooth-2'];
     const [cloudinaryItems, driveItems] = await Promise.all([
       getCloudinaryGalleryItems(cloudinaryCategories),
       getGalleryItems(),

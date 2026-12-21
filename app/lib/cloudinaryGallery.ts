@@ -9,6 +9,8 @@ const categories: GalleryCategory[] = [
   'album',
   'photobooth',
   'photobooth-album',
+  'tunang',
+  'photobooth-2',
 ];
 
 // The cloud name is intentionally public and existing deployments configure it
