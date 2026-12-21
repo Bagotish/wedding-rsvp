@@ -44,7 +44,6 @@ interface WishesMomentsSectionProps {
 }
 
 type PhotoCollection = Exclude<GalleryCategory, 'video' | 'album' | 'photobooth-album'>;
-type PhotoAlbumCategory = Extract<GalleryCategory, 'album' | 'photobooth-album' | 'tunang' | 'photobooth-2'>;
 
 function getPhotoboothPhotoPreview(photo: GalleryMediaItem) {
   return /^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(photo.src)
@@ -120,11 +119,8 @@ const PHOTO_COLLECTIONS: { id: PhotoCollection; label: string }[] = [
   { id: 'sanding', label: 'Sanding' },
   { id: 'prewedding', label: 'Prewedding' },
   { id: 'photobooth', label: 'Photobooth' },
-];
-
-const PHOTO_ALBUMS: { id: PhotoAlbumCategory; label: string }[] = [
-  { id: 'tunang', label: 'Tunang Album' },
-  { id: 'photobooth-2', label: 'Photobooth 2 Album' },
+  { id: 'tunang', label: 'Tunang' },
+  { id: 'photobooth-2', label: 'Photobooth 2' },
 ];
 
 function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloading, onPrevious, onNext, position, musicControlRef }: {
@@ -383,7 +379,6 @@ export function WishesMomentsSection({
   const memoriesSection = useRef<HTMLElement>(null);
   const [albumOpen, setAlbumOpen] = useState(false);
   const [photoboothAlbumOpen, setPhotoboothAlbumOpen] = useState(false);
-  const [photoAlbumCategory, setPhotoAlbumCategory] = useState<PhotoAlbumCategory | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
   const [downloadStatus, setDownloadStatus] = useState('');
@@ -441,9 +436,6 @@ export function WishesMomentsSection({
   const albumCover = albumPages[0];
   const photoboothPages = allGalleryItems.filter((item) => item.category === 'photobooth-album');
   const photoboothCover = photoboothPages[0];
-  const photoAlbumPages = photoAlbumCategory
-    ? allGalleryItems.filter((item) => item.category === photoAlbumCategory)
-    : [];
   const sessions = new Map<string, { name: string; items: GalleryMediaItem[] }>();
   if (galleryCategory === 'photobooth') {
     for (const item of allGalleryItems) {
@@ -869,29 +861,6 @@ export function WishesMomentsSection({
                       </div>
                      </section>
                    )}
-                   {galleryCategory === null && (
-                     <section className="space-y-3 px-1" aria-labelledby="photo-albums-title">
-                       <h2 id="photo-albums-title" className="font-serif text-2xl text-[#4A443F] sm:text-3xl">Photo Albums</h2>
-                       <div className="grid grid-cols-2 gap-3">
-                         {PHOTO_ALBUMS.map(({ id, label }, index) => {
-                           const pages = allGalleryItems.filter((item) => item.category === id);
-                           const cover = pages[0];
-                           return (
-                             <button key={id} type="button" disabled={!cover} onClick={() => { setPhotoAlbumCategory(id); }} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-60">
-                               {cover && <GalleryImage src={cover.thumbnail || cover.src} fallbackSrc={cover.src} alt="" loading="lazy" fitToFrame className="h-full w-full object-cover transition-transform group-hover:scale-105" />}
-                               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent pb-3 pl-3 pr-12 pt-12 sm:pb-4 sm:pl-4 sm:pt-14">
-                                 <span>
-                                   <span className="block text-base font-semibold sm:text-xl">{label}</span>
-                                   <span className="block text-[11px] text-white/80">{pages.length ? `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}` : 'Album coming soon'}</span>
-                                 </span>
-                                 <ChevronRight aria-hidden="true" size={18} className="shrink-0 text-white/80" />
-                               </div>
-                             </button>
-                           );
-                         })}
-                       </div>
-                     </section>
-                   )}
                   {galleryCategory === null && photoboothCover && (
                     <section className="border-y border-[#D6C7B5]/40 px-1" aria-labelledby="photobooth-album-title">
                       <button type="button" onClick={() => { onPhotoboothAlbumChange(true); setPhotoboothAlbumOpen(true); }} className="group flex w-full items-center gap-3 py-5 text-left text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-5">
@@ -957,7 +926,6 @@ export function WishesMomentsSection({
 
       {albumOpen && albumCover && <WeddingAlbum pages={albumPages} commentThreadId="wedding-album" musicControlRef={musicControlRef} onClose={() => { onWeddingAlbumChange(false); setAlbumOpen(false); }} />}
       {photoboothAlbumOpen && photoboothCover && <WeddingAlbum title="Photobooth Album" pages={photoboothPages} commentThreadId="photobooth-album" musicControlRef={musicControlRef} onClose={() => { onPhotoboothAlbumChange(false); setPhotoboothAlbumOpen(false); }} />}
-      {photoAlbumCategory && photoAlbumPages.length > 0 && <WeddingAlbum title={PHOTO_ALBUMS.find(({ id }) => id === photoAlbumCategory)?.label} pages={photoAlbumPages} commentThreadId={photoAlbumCategory} musicControlRef={musicControlRef} onClose={() => setPhotoAlbumCategory(null)} />}
 
       {selectedGalleryMedia && isGalleryVideo(selectedGalleryMedia) && (
         <WeddingFilmPlayer
