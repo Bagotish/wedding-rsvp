@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { MotionWeddingImage } from './WeddingImage';
 import { MediaWatermark } from './MediaWatermark';
 
@@ -26,12 +27,14 @@ export function GalleryImage({ src, alt, className = '', loading, fallbackSrc, w
   watermark?: boolean | WatermarkOptions;
   fitToFrame?: boolean;
 }) {
+  const [loaded, setLoaded] = useState(false);
   const image = <>
-    <GalleryImageLoader />
+    {!loaded && <GalleryImageLoader />}
     <img
       src={src}
       alt={alt}
       loading={loading}
+      onLoad={() => setLoaded(true)}
       onError={(event) => {
         if (fallbackSrc && event.currentTarget.src !== fallbackSrc) event.currentTarget.src = fallbackSrc;
       }}
