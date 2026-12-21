@@ -11,9 +11,15 @@ const categories: GalleryCategory[] = [
   'photobooth-album',
 ];
 
+// The cloud name is intentionally public and existing deployments configure it
+// as NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME. Keep accepting the server-side name too,
+// so the gallery does not fail solely because the public variable is used.
+const cloudName = () =>
+  process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+
 function configured() {
   return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
+    cloudName() &&
       process.env.CLOUDINARY_API_KEY &&
       process.env.CLOUDINARY_API_SECRET
   );
@@ -21,7 +27,7 @@ function configured() {
 
 function setup() {
   cloudinary.v2.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    cloud_name: cloudName(),
     api_key: process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET,
     secure: true,
