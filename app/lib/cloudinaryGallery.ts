@@ -48,7 +48,7 @@ async function resources(resourceType: 'image' | 'video', prefix: string) {
       max_results: 500,
       ...(nextCursor ? { next_cursor: nextCursor } : {}),
     });
-    result.push(...(page.resources ?? []));
+    result.push(...(page.resources ?? []).filter((resource: Record<string, unknown>) => resource.resource_type === resourceType));
     nextCursor = page.next_cursor;
   } while (nextCursor);
 
@@ -64,7 +64,7 @@ async function resources(resourceType: 'image' | 'video', prefix: string) {
         max_results: 500,
         ...(assetFolderCursor ? { next_cursor: assetFolderCursor } : {}),
       });
-      result.push(...(page.resources ?? []));
+      result.push(...(page.resources ?? []).filter((resource: Record<string, unknown>) => resource.resource_type === resourceType));
       assetFolderCursor = page.next_cursor;
     } while (assetFolderCursor);
   }
