@@ -33,7 +33,7 @@ export function BottomNav({
 
   return (
     <>
-      <div className="fixed right-4 top-8 z-[210] pointer-events-auto sm:right-8">
+      <div className="fixed right-8 top-8 z-[210] pointer-events-auto">
         <LanguageToggle className="shadow-[0_10px_30px_rgba(74,68,63,0.12)]" />
       </div>
       <nav
