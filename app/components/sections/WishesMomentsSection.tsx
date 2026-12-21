@@ -179,7 +179,7 @@ function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloa
             const dx = end.clientX - start.x;
             if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(end.clientY - start.y)) (dx < 0 ? onNext : onPrevious)?.();
           }}>
-          <GalleryImage src={item.src} alt={item.caption || `${item.category} photo`} watermark fitToFrame allowRetry />
+          <GalleryImage src={item.src} alt={item.caption || `${item.category} photo`} watermark fitToFrame />
         </div>
         {position && <div className="mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4">
           <button type="button" aria-label="Previous photo" disabled={!onPrevious} onClick={onPrevious} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30"><ChevronLeft size={22} aria-hidden="true" /></button>
@@ -282,7 +282,7 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
 
         <div onPointerDown={weddingFilmPlaying ? revealPlayerActions : undefined} onKeyDown={weddingFilmPlaying ? revealPlayerActions : undefined} className={mode === 'playing' ? 'relative mx-auto aspect-video max-h-[75dvh] w-full overflow-hidden bg-black' : 'relative isolate mx-auto my-3 flex min-h-[min(36rem,75dvh)] max-w-6xl flex-col justify-end overflow-hidden rounded-xl border border-white/15 bg-[#211C18] sm:my-6 sm:min-h-[min(38rem,78dvh)] sm:w-[calc(100%-3rem)] sm:justify-center'}>
           {mode === 'playing' ? (
-            <GalleryVideo key={`${item.id}-${useDrive}`} item={item} autoPlay preferDrive={useDrive} customFullscreen className="h-full w-full" />
+            <GalleryVideo key={`${item.id}-${useDrive}`} item={item} autoPlay customFullscreen className="h-full w-full" />
           ) : (
             <>
               {item.thumbnail
@@ -411,12 +411,9 @@ export function WishesMomentsSection({
   }, [galleryAttempt]);
 
   const wishItems = data.filter(
-    (item) => item.type === 'rsvp' && item.message && item.message.toString().trim() !== ''
+    (item) => item.type === 'rsvp' && typeof item.message === 'string' && item.message.trim() !== ''
   );
-  const showWishesPlaceholder = subTabRolls === 'wishes' && wishItems.length % 2 === 1;
-  const wishGridItems: Array<GuestEntry | { placeholder: true; id: string }> = showWishesPlaceholder
-    ? [...wishItems, { placeholder: true, id: 'wishes-placeholder' }]
-    : wishItems;
+  const wishGridItems = wishItems;
 
   const liveData = data.filter((item) => item.type === 'live');
   const allGalleryItems = [...POST_WEDDING_MEDIA, ...driveGalleryItems];
@@ -603,31 +600,7 @@ export function WishesMomentsSection({
                   animate={{ opacity: 1 }}
                   className="grid grid-cols-2 gap-4 pt-4 px-2 w-full"
                 >
-                  {wishGridItems.map((item) => {
-                    if ('placeholder' in item && item.placeholder) {
-                      return (
-                        <motion.div
-                          key="wishes-placeholder"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          className="relative w-full min-h-[220px] p-6 bg-white/40 border border-dashed border-[#A39584]/30 rounded-[35px] shadow-[0_20px_40px_rgba(74,68,63,0.04)] text-center flex items-center justify-center"
-                        >
-                          <div className="flex h-full flex-col items-center justify-center gap-3">
-                            <div className="inline-flex items-center justify-center rounded-full bg-[#E9D7B8]/70 p-3 text-[#A39584]">
-                              <span className="text-[18px]">✨</span>
-                            </div>
-                            <p className="text-[12px] leading-relaxed text-[#746653] font-serif">
-                              More love is coming soon.
-                              <span className="block text-[10px] text-[#A39584] mt-2">
-                                Your grid stays balanced on mobile.
-                              </span>
-                            </p>
-                          </div>
-                        </motion.div>
-                      );
-                    }
-
-                    const wish = item as GuestEntry;
+                  {wishGridItems.map((wish) => {
                     return (
                       <motion.div
                         key={wish.id ?? wish.created_at ?? Math.random()}
@@ -664,7 +637,7 @@ export function WishesMomentsSection({
                         key={item.id}
                         type="button"
                         aria-label={`Open moment from ${item.name}`}
-                        className="group relative aspect-square min-w-0 overflow-hidden bg-[#F3EFE9] text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#756453]"
+                        className="group relative aspect-square min-w-0 overflow-hidden bg-[#4A443F] text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#756453]"
                         onClick={() => onSelectMoment(item)}
                       >
                         {item.image_url ? (
@@ -762,15 +735,15 @@ export function WishesMomentsSection({
                       const featuredPreview = getFilmPreview(cover);
                       return (
                             <section aria-labelledby="featured-film-title" className="relative isolate -mx-1 overflow-hidden rounded-2xl bg-[#211C18] text-white">
-                              <div className="relative aspect-4/5 max-h-[30rem] w-full overflow-hidden sm:aspect-16/12">
+                               <div className="relative aspect-4/5 max-h-[30rem] w-full overflow-hidden sm:aspect-16/12">
                                  {cover.thumbnail
-                                   ? <img src={cover.thumbnail} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                                    ? <img src={cover.thumbnail} alt="" className="absolute inset-0 h-full w-full object-cover" />
                                   : <div aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-[#6B5847] to-[#211C18]" />}
-                                {featuredPreview && <FilmPreview src={featuredPreview} />}
+                                  {featuredPreview && <FilmPreview src={featuredPreview} />}
                                  <MediaWatermark tone="light" positionClass="top-4 right-4" />
                                  <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#211C18] via-[#211C18]/45 to-transparent" />
                                  <button type="button" aria-label="Open wedding film details" onClick={() => onSelectGalleryMedia(cover)} className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white" />
-                                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4 sm:p-5">
+                                     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-4 sm:p-5">
                                   <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-white/75">Featured Film</p>
                                     <h3 id="featured-film-title" className="mt-1.5 font-serif text-2xl leading-[1.08] sm:text-3xl"><span className="mb-1 block text-sm sm:text-base">The Wedding of</span>{cover.title?.replace(/^\[[^\]]+\]\s*/, '') || 'Wedding Film'}</h3>
                                     <FilmMetadata runtime={getFilmRuntime(cover).runtime} />
@@ -792,7 +765,7 @@ export function WishesMomentsSection({
                     })()
                   ) : (
                     /* Spaced Rounded Photo Tiles (no awkward empty grid gaps) */
-                    <div className="grid grid-cols-2 gap-3 px-1">
+                     <div className="grid grid-cols-2 gap-3 px-1">
                       {(selecting ? collectionPhotos : galleryItems).map((item, idx) => {
                         const selected = selectedPhotos.has(item.id);
                          const video = isGalleryVideo(item);
@@ -807,8 +780,8 @@ export function WishesMomentsSection({
                                 else next.add(item.id);
                                 return next;
                               });
-                            }} className={`group h-full w-full overflow-hidden rounded-[24px] border bg-[#F3EFE9] ${selected ? 'border-[#756453] ring-2 ring-[#756453]' : 'border-white'}`}>
-                               {thumbnail && <GalleryImage src={thumbnail} fallbackSrc={video ? sessionPoster : item.src} showError={!video} alt="" loading="lazy" watermark={{ compact: true }} className="h-full w-full object-cover group-hover:scale-105" />}
+                             }} className={`group h-full w-full overflow-hidden rounded-[24px] border bg-[#F3EFE9] ${selected ? 'border-[#756453] ring-2 ring-[#756453]' : 'border-white'}`}>
+                                {thumbnail && <GalleryImage src={thumbnail} fallbackSrc={video ? sessionPoster : item.src} alt="" loading="lazy" watermark={{ compact: true }} className="h-full w-full object-cover group-hover:scale-105" />}
                               {video && <span className="pointer-events-none absolute bottom-3 left-3 z-20 grid size-10 place-items-center rounded-full bg-black/75 text-white"><Play size={16} fill="currentColor" aria-hidden="true" /></span>}
                               {selecting && <span className={`absolute right-2 top-2 grid size-7 place-items-center rounded-full border border-white ${selected ? 'bg-[#4A443F] text-white' : 'bg-black/30'}`}>{selected && <Check size={17} aria-hidden="true" />}</span>}
                             </button>
@@ -844,7 +817,7 @@ export function WishesMomentsSection({
                       ? featuredIds.map((fileId) => photos.find((photo) => photo.id === `drive-${id}-${fileId}` || photo.id === `cloudinary-image-${id}/${fileId}` || photo.id === `cloudinary-video-${id}/${fileId}`)).filter((photo): photo is GalleryMediaItem => Boolean(photo))
                             : photos;
                           return (
-                            <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
+                             <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
                               <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? photos : undefined} maxSlides={featuredIds?.length} interval={3600 + index * 550} />
                               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent pb-3 pl-3 pr-12 pt-12 sm:pb-4 sm:pl-4 sm:pt-14">
                                 <span>

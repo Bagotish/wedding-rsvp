@@ -228,11 +228,7 @@ export default function GalleryPage() {
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: Math.min(idx * 0.04, 0.5) }}
                 onClick={() => setSelectedIndex(idx)}
-                className={`relative rounded-[1.4rem] overflow-hidden bg-[#F3EFE9] border border-[#D6C7B5]/20 shadow-sm group text-left ${
-                  isFeatureTile(idx)
-                    ? 'row-span-2 col-span-2'
-                    : ''
-                }`}
+                 className={`relative rounded-[1.4rem] overflow-hidden bg-[#F3EFE9] border border-[#D6C7B5]/20 shadow-sm group text-left ${isFeatureTile(idx) ? 'row-span-2 col-span-2' : ''}`}
               >
                 {isGalleryVideo(item) ? (
                   <>
@@ -241,7 +237,7 @@ export default function GalleryPage() {
                         src={item.thumbnail}
                         alt={item.title || 'Wedding video'}
                         watermark={{ compact: true, positionClass: 'bottom-4 right-4' }}
-                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+                         className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                       />
                     ) : null}
                     <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors duration-500 flex items-center justify-center">
@@ -256,7 +252,7 @@ export default function GalleryPage() {
                     alt={item.title || item.category}
                     loading="lazy"
                     watermark={{ compact: true, positionClass: 'bottom-4 right-4' }}
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                   />
                 )}
 
@@ -342,7 +338,6 @@ export default function GalleryPage() {
                     alt={selectedItem.title || text('Foto perkahwinan', 'Wedding photo')}
                     watermark
                     fitToFrame
-                    allowRetry
                   />
                 )}
               </div>
