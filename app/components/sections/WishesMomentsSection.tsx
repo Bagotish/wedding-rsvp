@@ -112,6 +112,7 @@ const COLLECTION_PREVIEW_IDS: Partial<Record<PhotoCollection, string[]>> = {
   nikah: ['1Ac1oXFl-50kT_v1TEtX7_50Q3v0-PhKb', '1YSELpQ4SzloEhDbZ-NRMQBcnAPCRnhnZ', '1Z1cwIs9tvigTJB3_5f87WBDp7D17T_Az', '1CMgfZRgCT3hUVmeIX-onxzwN0zkDCR5E', '1kQAYlbtklDfw7z_eLA_z8OvH5JoH1cBv'],
   sanding: ['1HmlB23YkKCPKn5SZ9lTr0lbYj0ULuxMb', '15tAIbTluIv7BqCXfS6b_m2ZU_TnjvcgK', '1qhH18ntj1o6JZdwuQTnmRuAYegLc1TAc', '1fjtFNs9z1-TUyppWVxmpMalhOBKx7tNv', '1FQaYXCvTr5tiDFaD54_vIRPTEFurAFjF'],
   prewedding: ['1pHQmqcEvSwpYeBztLzRhz3J_LGuNG_TY', '1Mjz8xCqAanrQsztoLI8gG1hOIARucKJ4', '1teZiOkvQt_9M0moHV12RKEft4B-ZeYtC', '18V302BXjSHU79sP7v_-bA2rltdFaKN0H', '19_ukR9YWGspod8_rPHME4GiHh93L6zfB'],
+  tunang: ['DSC00930', 'DSC01018', 'DSC01145', 'DSC01246', 'DSC01349', 'DSC01489', 'DSC01570', 'DSC01749', 'DSC01881', 'DSC01945'],
 };
 
 const PHOTO_COLLECTIONS: { id: PhotoCollection; label: string }[] = [
@@ -843,7 +844,7 @@ export function WishesMomentsSection({
                           const videoCount = items.length - photos.length;
                           const featuredIds = COLLECTION_PREVIEW_IDS[id];
                           const previewPhotos = featuredIds
-                            ? featuredIds.map((fileId) => photos.find((photo) => photo.id === `drive-${id}-${fileId}`)).filter((photo): photo is GalleryMediaItem => Boolean(photo))
+                            ? featuredIds.map((fileId) => photos.find((photo) => photo.id === `drive-${id}-${fileId}` || photo.id === `cloudinary-image-${id}/${fileId}`)).filter((photo): photo is GalleryMediaItem => Boolean(photo))
                             : photos;
                           return (
                             <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
