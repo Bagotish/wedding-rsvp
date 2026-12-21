@@ -22,33 +22,12 @@ import { RsvpSection } from './components/sections/RsvpSection';
 import { ContactSection } from './components/sections/ContactSection';
 import { WishesMomentsSection, type RollsSubTab } from './components/sections/WishesMomentsSection';
 import { isGalleryVideo, type GalleryMediaItem } from './data/postWeddingGallery';
-
-const THANK_YOU_MESSAGES = [
-  'Tika tirai disingkap, kehadiran anda menjadi saksi cinta ini. Terima kasih kerana sudi menjadi sebahagian daripada kanvas memori Kami.',
-  'Kehadiran anda melengkapkan hari bahagia ini. Terima kasih kerana sudi meraikan cinta Kami dengan doa dan restu yang tidak ternilai.',
-  'Setiap langkah yang anda atur untuk ke sini adalah hadiah yang paling indah. Terima kasih kerana sudi berkongsi rasa bahagia ini bersama Kami.',
-  'Jauh atau dekat langkah diatur, terima kasih kerana sudi hadir. Kehadiran kalian adalah penyempurna hari bahagia buat Kami Berdua.',
-  'Kami dengan rendah hati ingin mengucapkan ribuan terima kasih atas kehadiran anda. Semoga ikatan ini diberkati, seperti doa kalian buat kami.',
-  'Terima kasih kerana sudi meluangkan masa, meraikan cinta, dan berkongsi memori. Kehadiran anda amat bermakna buat Kami.',
-  'Bukan sekadar tetamu, anda adalah sebahagian daripada cerita Kami. Terima kasih kerana sudi hadir dan mendoakan kebahagiaan ini.',
-  'Pucuk pauh delima batu,\nTempat hinggap si rama-rama,\nDoa yang baik kami restu,\nTerima kasih hadir bersama.',
-  'Kalau ada sumur di ladang,\nBoleh kita menumpang mandi,\nTerima kasih sudi bertandang,\nMenyerikan majlis bahagia Aimi dan Zulhilmi.',
-  'Layang-layang terbang ke awan,\nPutus tali jatuh ke bumi,\nTerima kasih atas kehadiran,\nSudi meraikan hari bahagia Aimi dan Zulhilmi.',
-  'Perjalanan ini tidak menjanjikan jalan yang sentiasa rata, namun ia menjanjikan bahu yang sentiasa ada untuk bersandar.',
-];
-
-const THANK_YOU_MESSAGES_POST_EVENT = [
-  'Majlis telah melabuhkan tirai, namun kenangan tetap abadi. Terima kasih kerana sudi mengingati tarikh anniversary kami, 08.08.2026.',
-  'Indah sungguh memori 08.08.2026. Terima kasih kerana menjadi sebahagian daripada perjalanan cinta kami.',
-  'Majlis telah melabuhkan tirai. Terima kasih kerana terus mendoakan kebahagiaan kami.',
-  'Jauh perjalanan, manis memori. Terima kasih kerana hadir dan mendoakan ikatan ini sentiasa dalam rahmat-Nya.',
-  'Kami pulang dengan seribu kenangan, membawa doa-doa indah daripada kalian. Terima kasih atas segalanya.',
-  'Satu hati, seribu memori.',
-];
+import { useLanguage, thankYouMessage } from './components/LanguageProvider';
 
 const PAGE_SIZE = 10;
 
 export default function WeddingApp() {
+  const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabId>('info');
   const [subTabAction, setSubTabAction] = useState<'rsvp' | 'live'>('rsvp');
   const [subTabRolls, setSubTabRolls] = useState<RollsSubTab>('wishes');
@@ -72,8 +51,8 @@ export default function WeddingApp() {
   const [weddingFilmPlaying, setWeddingFilmPlaying] = useState(false);
   const [musicControlHost, setMusicControlHost] = useState<HTMLDivElement | null>(null);
   const [hasSubmittedRsvp, setHasSubmittedRsvp] = useState(false);
-  const [randomMessage, setRandomMessage] = useState(THANK_YOU_MESSAGES[0]);
-  const [randomMessageRSVP, setRandomMessageRSVP] = useState(THANK_YOU_MESSAGES[0]);
+  const [randomMessage, setRandomMessage] = useState('');
+  const [randomMessageRSVP, setRandomMessageRSVP] = useState('');
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -241,13 +220,14 @@ export default function WeddingApp() {
 
   useEffect(() => {
     if (localStorage.getItem('rsvp_submitted') === 'true') setHasSubmittedRsvp(true);
-    setRandomMessage(THANK_YOU_MESSAGES[Math.floor(Math.random() * THANK_YOU_MESSAGES.length)]);
-    setRandomMessageRSVP(
-      THANK_YOU_MESSAGES_POST_EVENT[Math.floor(Math.random() * THANK_YOU_MESSAGES_POST_EVENT.length)]
-    );
     const storedName = localStorage.getItem('rsvp_sender') || '';
     if (storedName) setNama(storedName);
   }, []);
+
+  useEffect(() => {
+    setRandomMessage(thankYouMessage('general', 0, language));
+    setRandomMessageRSVP(thankYouMessage('rsvp', 0, language));
+  }, [language]);
 
   const fetchData = async (reset = false) => {
     if (loading || subTabRolls === 'gallery') return;
@@ -420,7 +400,7 @@ export default function WeddingApp() {
     const name = formData.get('name');
 
     if (!name) {
-      showToast('SILA LENGKAPKAN', 'error');
+      showToast(t('completeForm'), 'error');
       setLoading(false);
       return;
     }
@@ -476,7 +456,7 @@ export default function WeddingApp() {
       const { data: insertedRows, error } = await supabase.from('guests').insert([payload]).select();
       if (error) throw error;
 
-      showToast('BERJAYA DIHANTAR');
+      showToast(t('sent'));
 
       if (type === 'rsvp') {
         localStorage.setItem('rsvp_submitted', 'true');
@@ -501,7 +481,7 @@ export default function WeddingApp() {
       setSubTabRolls(type === 'rsvp' ? 'wishes' : 'moments');
     } catch (err) {
       console.error(err);
-      alert('Ops! Ada masalah teknikal. Sila cuba lagi.');
+      alert(t('technicalError'));
     } finally {
       setLoading(false);
     }

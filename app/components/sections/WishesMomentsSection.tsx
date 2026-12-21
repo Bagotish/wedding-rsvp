@@ -10,10 +10,10 @@ import { WeddingAlbum } from '../WeddingAlbum';
 import { AlbumThumbnail } from '../AlbumThumbnail';
 import { GalleryImage } from '../GalleryImage';
 import { MediaWatermark } from '../MediaWatermark';
-import { getDriveVideoId } from '../GalleryVideo';
-import { QuickTimeVideo } from '../QuickTimeVideo';
+import { GalleryVideo, getDriveVideoId } from '../GalleryVideo';
 import { GalleryComments } from '../GalleryComments';
 import { FilmPreview } from '../FilmPreview';
+import { useLanguage } from '../LanguageProvider';
 import type { GuestEntry } from '../../types/wedding';
 import {
   POST_WEDDING_MEDIA,
@@ -82,7 +82,8 @@ const WEDDING_FILM_DATES = '7.8.2026 & 8.8.2026';
 const WEDDING_FILM_SYNOPSIS = 'From the akad nikah on 7 August to the sanding on 8 August, relive the wedding of Zulhilmi and Aimi Najwa — the vows, the laughter and the moments shared with family and friends.';
 
 function FilmMetadata({ runtime }: { runtime?: string }) {
-  const details = ['Wedding Film', WEDDING_FILM_DATES, runtime].filter(Boolean);
+  const { text } = useLanguage();
+  const details = [text('Filem Perkahwinan', 'Wedding Film'), WEDDING_FILM_DATES, runtime].filter(Boolean);
   return (
     <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold leading-relaxed text-white/90 sm:text-sm">
       {details.map((detail, index) => (
@@ -178,7 +179,7 @@ function GalleryPhotoViewer({ item, commentMediaId, onClose, onDownload, downloa
             const dx = end.clientX - start.x;
             if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(end.clientY - start.y)) (dx < 0 ? onNext : onPrevious)?.();
           }}>
-          <GalleryImage src={item.src} alt={item.caption || `${item.category} photo`} watermark fitToFrame />
+          <GalleryImage src={item.src} alt={item.caption || `${item.category} photo`} watermark fitToFrame allowRetry />
         </div>
         {position && <div className="mx-auto flex w-full max-w-lg shrink-0 items-center justify-between px-4">
           <button type="button" aria-label="Previous photo" disabled={!onPrevious} onClick={onPrevious} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 disabled:opacity-30"><ChevronLeft size={22} aria-hidden="true" /></button>
@@ -200,6 +201,7 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
   onWeddingFilmPlaybackChange: (playing: boolean) => void;
   musicControlRef: (element: HTMLDivElement | null) => void;
 }) {
+  const { t, text } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [playingItem, setPlayingItem] = useState<GalleryMediaItem | null>(detailItem.category === 'video' ? null : detailItem);
@@ -216,9 +218,7 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
   const driveViewUrl = item.category !== 'video' && driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
   const [showPlayerActions, setShowPlayerActions] = useState(false);
   const playerActionsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [driveFailed, setDriveFailed] = useState(false);
   const [useDrive, setUseDrive] = useState(false);
-  const drivePreview = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/preview` : undefined;
   const title = item.title?.replace(/^\[[^\]]+\]\s*/, '').trim() || 'Wedding Film';
 
   useEffect(() => {
@@ -239,14 +239,12 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
 
   function startFilm(film: GalleryMediaItem) {
     setUseDrive(false);
-    setDriveFailed(false);
     setShowPlayerActions(false);
     setPlayingItem(film);
   }
 
   function openDrivePlayer() {
     setUseDrive(true);
-    setDriveFailed(false);
   }
 
   const canGoBackToDetails = mode === 'playing' && detailItem.category === 'video';
@@ -273,10 +271,10 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
         className="relative h-full overflow-y-auto overscroll-contain"
       >
         <header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-white/10 bg-[#1D1916] px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-          <button type="button" onClick={canGoBackToDetails ? goBackToDetails : onClose} aria-label={canGoBackToDetails ? 'Back to film details' : 'Close film'} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
+          <button type="button" onClick={canGoBackToDetails ? goBackToDetails : onClose} aria-label={canGoBackToDetails ? text('Kembali ke butiran filem', 'Back to film details') : text('Tutup filem', 'Close film')} className="grid size-11 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2">
             {canGoBackToDetails ? <ArrowLeft size={22} aria-hidden="true" /> : <X size={22} aria-hidden="true" />}
           </button>
-          <h2 id={titleId} className="text-sm font-medium">{item.category === 'video' ? 'Wedding Films' : 'Photobooth'}</h2>
+          <h2 id={titleId} className="text-sm font-medium">{item.category === 'video' ? t('weddingFilms') : t('photobooth')}</h2>
           {driveViewUrl && <a href={driveViewUrl} target="_blank" rel="noopener noreferrer" aria-label="Open in Google Drive (new tab)" className="grid size-11 shrink-0 place-items-center justify-self-end rounded-full text-white/90 hover:bg-white/10 focus-visible:outline-2"><ExternalLink size={19} aria-hidden="true" /></a>}
         </header>
 
@@ -284,23 +282,7 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
 
         <div onPointerDown={weddingFilmPlaying ? revealPlayerActions : undefined} onKeyDown={weddingFilmPlaying ? revealPlayerActions : undefined} className={mode === 'playing' ? 'relative mx-auto aspect-video max-h-[75dvh] w-full overflow-hidden bg-black' : 'relative isolate mx-auto my-3 flex min-h-[min(36rem,75dvh)] max-w-6xl flex-col justify-end overflow-hidden rounded-xl border border-white/15 bg-[#211C18] sm:my-6 sm:min-h-[min(38rem,78dvh)] sm:w-[calc(100%-3rem)] sm:justify-center'}>
           {mode === 'playing' ? (
-            (useDrive && drivePreview && !driveFailed) ? (
-              <iframe src={drivePreview} title={title} className="absolute inset-0 h-full w-full border-0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
-            ) : (
-              <QuickTimeVideo
-                key={item.id}
-                src={getDriveVideoId(item.src) ? `/api/gallery-video/${item.category}/${driveFileId}` : item.src}
-                poster={item.thumbnail}
-                autoPlay
-                playsInline
-                onError={() => {
-                  if (!useDrive && driveFileId) openDrivePlayer();
-                  else if (driveFileId) setDriveFailed(true);
-                   else if (item.category === 'video') setPlayingItem(null);
-                }}
-                className="h-full w-full"
-              />
-            )
+            <GalleryVideo key={`${item.id}-${useDrive}`} item={item} autoPlay preferDrive={useDrive} customFullscreen className="h-full w-full" />
           ) : (
             <>
               {item.thumbnail
@@ -309,15 +291,15 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
               {preview && <FilmPreview src={preview} />}
               <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#1D1916] via-[#1D1916]/65 to-transparent sm:bg-linear-to-r sm:from-[#1D1916] sm:via-[#1D1916]/85 sm:to-transparent" />
               <div className="relative z-10 mt-40 max-w-xl px-5 pb-7 pt-8 sm:mt-0 sm:px-10 sm:py-12">
-                 <h3 className="mt-2 font-serif text-3xl leading-tight sm:text-5xl"><span className="mb-1 block text-lg sm:text-2xl">The Wedding of</span>{title}</h3>
+                 <h3 className="mt-2 font-serif text-3xl leading-tight sm:text-5xl"><span className="mb-1 block text-lg sm:text-2xl">{text('Majlis Perkahwinan', 'The Wedding of')}</span>{title}</h3>
                  <FilmMetadata runtime={runtime} />
-                 <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">{WEDDING_FILM_SYNOPSIS}</p>
+                 <p className="mt-4 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">{text('Dari akad nikah pada 7 Ogos hingga majlis sanding pada 8 Ogos, hayati kembali perkahwinan Zulhilmi dan Aimi Najwa — lafaz akad, gelak tawa serta detik indah bersama keluarga dan sahabat.', WEDDING_FILM_SYNOPSIS)}</p>
                  <div className="mt-6 flex flex-wrap gap-2">
-                   {fullFilm && <button type="button" onClick={() => startFilm(fullFilm)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 font-semibold text-[#211C18] hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                     <Play size={18} fill="currentColor" aria-hidden="true" /> Full Film
+                    {fullFilm && <button type="button" onClick={() => startFilm(fullFilm)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-5 font-semibold text-[#211C18] hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                      <Play size={18} fill="currentColor" aria-hidden="true" /> {text('Mainkan', 'Play')}
                    </button>}
                    {teaser && <button type="button" onClick={() => startFilm(teaser)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white/20 px-5 font-semibold text-white backdrop-blur-sm hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                     <Film size={18} aria-hidden="true" /> Teaser
+                      <Film size={18} aria-hidden="true" /> {t('teaser')}
                    </button>}
                  </div>
               </div>
@@ -326,7 +308,7 @@ function WeddingFilmPlayer({ item: detailItem, fullFilm, teaser, onClose, onWedd
           {mode === 'playing' && useDrive && <MediaWatermark tone="light" positionClass="bottom-3 right-3" />}
           {weddingFilmPlaying && !useDrive && driveFileId && showPlayerActions && (
             <div className="absolute right-2 top-2 z-10 flex gap-2">
-              <button type="button" onClick={openDrivePlayer} className="min-h-11 rounded-full bg-black/70 px-3 text-xs font-semibold text-white">Drive player</button>
+                  <button type="button" onClick={openDrivePlayer} className="min-h-11 rounded-full bg-black/70 px-3 text-xs font-semibold text-white">{text('Pemain Drive', 'Drive player')}</button>
             </div>
           )}
         </div>
@@ -373,6 +355,7 @@ export function WishesMomentsSection({
   onWeddingFilmPlaybackChange,
   musicControlRef,
 }: WishesMomentsSectionProps) {
+  const { t, text } = useLanguage();
   const [galleryCategory, setGalleryCategory] = useState<PhotoCollection | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const sessionCards = useRef(new Map<string, HTMLButtonElement>());
@@ -385,6 +368,8 @@ export function WishesMomentsSection({
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
   const [downloadStatus, setDownloadStatus] = useState('');
   const [driveGalleryItems, setDriveGalleryItems] = useState<GalleryMediaItem[]>([]);
+  const [galleryState, setGalleryState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [galleryAttempt, setGalleryAttempt] = useState(0);
 
   useEffect(() => {
     if (subTabRolls !== 'gallery' || galleryCategory === null) return;
@@ -407,17 +392,23 @@ export function WishesMomentsSection({
   }, [galleryCategory, subTabRolls]);
 
   useEffect(() => {
-    fetch('/api/gallery')
-      .then((res) => (res.ok ? res.json() : []))
+    const controller = new AbortController();
+    fetch('/api/gallery', { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error('Gallery request failed');
+        return res.json();
+      })
       .then((json) => {
-        if (Array.isArray(json)) {
-          setDriveGalleryItems(json);
-        }
+        if (!Array.isArray(json)) throw new Error('Invalid gallery data');
+        if (controller.signal.aborted) return;
+        setDriveGalleryItems(json);
+        setGalleryState('ready');
       })
       .catch(() => {
-        // Ignore if Drive API key is not configured yet
+        if (!controller.signal.aborted) setGalleryState('error');
       });
-  }, []);
+    return () => controller.abort();
+  }, [galleryAttempt]);
 
   const wishItems = data.filter(
     (item) => item.type === 'rsvp' && item.message && item.message.toString().trim() !== ''
@@ -536,7 +527,7 @@ export function WishesMomentsSection({
                 subTabRolls === 'wishes' ? 'bg-white shadow-md text-[#4A443F]' : 'text-[#A39584]/60'
               }`}
             >
-              Wishes
+              {t('wishes')}
             </button>
             <button
               type="button"
@@ -565,7 +556,7 @@ export function WishesMomentsSection({
                   />
                 </svg>
               )}
-              Moments
+              {text('Momen', 'Moments')}
             </button>
             <button
               type="button"
@@ -578,7 +569,7 @@ export function WishesMomentsSection({
                 subTabRolls === 'gallery' ? 'bg-white shadow-md text-[#4A443F]' : 'text-[#A39584]/60'
               }`}
             >
-              Gallery
+              {text('Galeri', 'Gallery')}
             </button>
           </nav>
 
@@ -709,7 +700,7 @@ export function WishesMomentsSection({
                 >
                   {galleryCategory === null ? (
                     <header className="px-1">
-                      <h2 className="font-serif text-2xl leading-tight text-[#4A443F] sm:text-3xl">Wedding Films</h2>
+                      <h2 className="font-serif text-2xl leading-tight text-[#4A443F] sm:text-3xl">{t('weddingFilms')}</h2>
                     </header>
                   ) : (
                     <header className="px-1">
@@ -720,9 +711,14 @@ export function WishesMomentsSection({
 
 
 
+                  {galleryState === 'loading' && <p role="status" className="px-1 text-xs">{text('Sedang memuatkan galeri…', 'Loading gallery…')}</p>}
+                  {galleryState === 'error' && <div className="rounded-2xl border border-[#D6C7B5]/50 bg-white/70 p-3 text-center text-xs text-[#756453]">
+                    <p role="alert">{text('Galeri tidak dapat dimuatkan.', 'The gallery could not be loaded.')}</p>
+                    <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => { setGalleryState('loading'); setGalleryAttempt((attempt) => attempt + 1); }}>{t('tryAgain')}</button>
+                  </div>}
                   {galleryCategory !== null && collectionPhotos.length > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6C7B5]/50 px-1 pb-2 text-xs text-[#756453]">
-                      <span role="status">{downloadStatus || (selecting ? `${selectedPhotos.size} selected` : `${collectionPhotos.length} photos`)}</span>
+                      <span role="status">{downloadStatus || (selecting ? text(`${selectedPhotos.size} dipilih`, `${selectedPhotos.size} selected`) : text(`${collectionPhotos.length} gambar`, `${collectionPhotos.length} ${collectionPhotos.length === 1 ? 'photo' : 'photos'}`))}</span>
                       <div className="flex flex-wrap items-center gap-2">
                         {selecting && <button type="button" disabled={!!downloadStatus} onClick={() => setSelectedPhotos(selectedPhotos.size === collectionPhotos.length ? new Set() : new Set(collectionPhotos.map(({ id }) => id)))} className="min-h-11 px-2 font-semibold disabled:opacity-50">{selectedPhotos.size === collectionPhotos.length ? 'Clear all' : 'Select all'}</button>}
                         {selecting && <button type="button" disabled={!selectedPhotos.size || !!downloadStatus} onClick={() => void savePhotos(collectionPhotos.filter(({ id }) => selectedPhotos.has(id)))} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#4A443F] px-3 font-semibold text-white disabled:opacity-40"><Download size={14} aria-hidden="true" /> Download</button>}
@@ -755,7 +751,7 @@ export function WishesMomentsSection({
                   ) : galleryItems.length === 0 ? (
                     <div className="bg-white/60 backdrop-blur-2xl border border-white/60 rounded-[32px] py-16 px-6 text-center shadow-[0_15px_35px_rgba(74,68,63,0.05)]">
                       <p className="text-[9px] text-[#A39584] uppercase tracking-[0.25em] italic">
-                        {galleryCategory === null ? 'Belum ada video dikongsi.' : 'Belum ada gambar dikongsi dalam album ini.'}
+                      {galleryCategory === null ? text('Belum ada video dikongsi.', 'No videos have been shared yet.') : text('Belum ada gambar dikongsi dalam album ini.', 'No photos have been shared in this album yet.')}
                       </p>
                     </div>
                   ) : galleryCategory === null ? (
@@ -845,7 +841,7 @@ export function WishesMomentsSection({
                           const videoCount = items.length - photos.length;
                           const featuredIds = COLLECTION_PREVIEW_IDS[id];
                           const previewPhotos = featuredIds
-                            ? featuredIds.map((fileId) => photos.find((photo) => photo.id === `drive-${id}-${fileId}` || photo.id === `cloudinary-image-${id}/${fileId}`)).filter((photo): photo is GalleryMediaItem => Boolean(photo))
+                      ? featuredIds.map((fileId) => photos.find((photo) => photo.id === `drive-${id}-${fileId}` || photo.id === `cloudinary-image-${id}/${fileId}` || photo.id === `cloudinary-video-${id}/${fileId}`)).filter((photo): photo is GalleryMediaItem => Boolean(photo))
                             : photos;
                           return (
                             <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
@@ -920,7 +916,7 @@ export function WishesMomentsSection({
             className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-[#4A443F] px-4 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-[#342F2B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A443F]"
           >
             <ArrowLeft size={18} strokeWidth={1.7} aria-hidden="true" />
-            {sessionId !== null ? 'Back to sessions' : 'Back to album'}
+            {sessionId !== null ? text('Kembali ke sesi', 'Back to sessions') : text('Kembali ke album', 'Back to album')}
           </button>
         </div>,
         document.body

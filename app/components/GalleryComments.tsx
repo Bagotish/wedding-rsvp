@@ -2,11 +2,13 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { MessageCircle, Send, X } from 'lucide-react';
+import { useLanguage } from './LanguageProvider';
 
 type Comment = { id: string; name: string; message: string; created_at: string };
 const COMMENT_PREVIEW_INTERVAL = 4_000;
 
 export function GalleryComments({ mediaId }: { mediaId: string }) {
+  const { text } = useLanguage();
   const sheet = useRef<HTMLDialogElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const messageInput = useRef<HTMLInputElement>(null);
@@ -86,13 +88,13 @@ export function GalleryComments({ mediaId }: { mediaId: string }) {
         )}
         <button type="button" aria-haspopup="dialog" onClick={() => openComments(true)} className="flex min-h-11 w-full items-center gap-3 rounded-full border border-white/20 px-3 text-left text-white/80 hover:bg-white/10 focus-visible:outline-2">
           <MessageCircle size={20} className="shrink-0" aria-hidden="true" />
-          Add a comment…
+          {text('Tambah komen…', 'Add a comment…')}
         </button>
       </div>
       <dialog ref={sheet} aria-labelledby={titleId} onClose={() => setSheetOpen(false)} onKeyDown={(event) => event.stopPropagation()} className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[min(72dvh,36rem)] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-[#262626]/95 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] text-white backdrop-blur-xl backdrop:bg-black/45" onClick={(event) => { event.stopPropagation(); if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) sheet.current?.close(); } }}>
         <div aria-hidden="true" className="mx-auto h-1 w-8 rounded-full bg-white/35" />
         <div className="flex items-center justify-between border-b border-white/10 pb-1">
-          <h2 id={titleId} className="text-sm font-semibold">Comments</h2>
+          <h2 id={titleId} className="text-sm font-semibold">{text('Komen', 'Comments')}</h2>
           <button type="button" onClick={() => sheet.current?.close()} aria-label="Close comments" className="grid size-11 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2"><X size={18} aria-hidden="true" /></button>
         </div>
         <div className="max-h-[min(36dvh,18rem)] space-y-4 overflow-y-auto overscroll-contain py-4 text-sm" aria-live="polite">
@@ -101,7 +103,7 @@ export function GalleryComments({ mediaId }: { mediaId: string }) {
               <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 font-semibold">{Array.from(comment.name)[0]?.toUpperCase()}</span>
               <div className="min-w-0 wrap-break-word"><p className="font-semibold">{comment.name}</p><p className="whitespace-pre-wrap text-white/80">{comment.message}</p></div>
             </div>
-          )) : <p className="py-3 text-center text-white/65">Be the first to leave a comment.</p>}
+          )) : <p className="py-3 text-center text-white/65">{text('Jadilah yang pertama meninggalkan komen.', 'Be the first to leave a comment.')}</p>}
         </div>
         <form onSubmit={submit} className="space-y-2 border-t border-white/10 pt-3">
           <input ref={nameInput} aria-label="Your name" autoComplete="nickname" required value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Your name" className="h-11 w-full rounded-full bg-white/10 px-4 text-base outline-none placeholder:text-white/55 focus:ring-1 focus:ring-white/60" />

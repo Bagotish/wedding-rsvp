@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { MotionWeddingImage, WeddingImage } from './WeddingImage';
+import { LanguageToggle, useLanguage } from './LanguageProvider';
 
 interface CoverSplashProps {
   isCoverOpen: boolean;
@@ -9,6 +10,7 @@ interface CoverSplashProps {
 }
 
 export function CoverSplash({ isCoverOpen, onEnter }: CoverSplashProps) {
+  const { t } = useLanguage();
   return (
     <AnimatePresence>
       {isCoverOpen && (
@@ -18,6 +20,7 @@ export function CoverSplash({ isCoverOpen, onEnter }: CoverSplashProps) {
           className="fixed inset-0 z-[100] bg-[#FCFAF7] flex flex-col items-center justify-center p-4 overflow-hidden"
         >
           <div className="relative w-full max-w-[450px] aspect-[9/16] flex flex-col items-center justify-center">
+            <LanguageToggle className="absolute right-2 top-2 z-40" />
             <motion.div
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -92,8 +95,8 @@ export function CoverSplash({ isCoverOpen, onEnter }: CoverSplashProps) {
               <button
                 className="px-12 py-4 rounded-full bg-[#989F81] text-white font-bold text-[10px] uppercase tracking-[0.3em] shadow-xl hover:bg-[#868d6f] active:scale-95 transition-all"
                 onClick={onEnter}
-              >
-                Enter Experience
+                >
+                  {t('enter')}
               </button>
             </div>
           </div>

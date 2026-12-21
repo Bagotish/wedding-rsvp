@@ -7,6 +7,7 @@ import type { GalleryMediaItem } from '../data/postWeddingGallery';
 import { downloadPhoto, downloadPhotoZip } from '../lib/photoDownloads';
 import { GalleryImage } from './GalleryImage';
 import { GalleryComments } from './GalleryComments';
+import { useLanguage } from './LanguageProvider';
 
 const AUTO_ADVANCE_MS = 6000;
 
@@ -69,6 +70,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
   title?: string;
   musicControlRef?: (element: HTMLDivElement | null) => void;
 }) {
+  const { text } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -357,7 +359,7 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
         } satisfies CSSProperties) : undefined}
       >
         <header className={presenting ? 'pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center gap-1 px-3 pt-[max(0.25rem,env(safe-area-inset-top))]' : 'grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-2 px-4'}>
-          <button type="button" onClick={onClose} aria-label="Close album" className={`grid size-11 shrink-0 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 ${presenting ? `bg-black/55 transition-opacity duration-300 focus-visible:pointer-events-auto focus-visible:opacity-100 ${chromeVisible || showDownloads ? 'pointer-events-auto' : 'opacity-0'}` : ''}`}>
+          <button type="button" onClick={onClose} aria-label={text('Tutup album', 'Close album')} className={`grid size-11 shrink-0 place-items-center rounded-md hover:bg-white/10 focus-visible:outline-2 ${presenting ? `bg-black/55 transition-opacity duration-300 focus-visible:pointer-events-auto focus-visible:opacity-100 ${chromeVisible || showDownloads ? 'pointer-events-auto' : 'opacity-0'}` : ''}`}>
             <X size={22} aria-hidden="true" />
           </button>
           <h2 id={titleId} className={presenting ? `sr-only text-sm font-medium lg:not-sr-only lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:rounded-full lg:bg-black/55 lg:px-3 lg:py-1 lg:transition-opacity lg:duration-300 ${chromeVisible || showDownloads ? '' : 'opacity-0'}` : 'text-sm font-medium'}>{title}</h2>
@@ -373,8 +375,8 @@ export function WeddingAlbum({ pages, onClose, commentThreadId, title = 'Wedding
                 <Download size={20} aria-hidden="true" />
               </button>
               {showDownloads && <div id={downloadMenuId} className="absolute right-0 top-full mt-1 w-48 rounded-lg border border-white/15 bg-[#252525] p-1 text-sm shadow-lg">
-                <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(false)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download page</button>
-                <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(true)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">Download album (ZIP)</button>
+                <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(false)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">{text('Muat turun halaman', 'Download page')}</button>
+                <button type="button" disabled={!page || downloading} onClick={() => void saveAlbum(true)} className="block min-h-11 w-full rounded-md px-3 text-left hover:bg-white/10 focus-visible:outline-2 disabled:opacity-50">{text('Muat turun album (ZIP)', 'Download album (ZIP)')}</button>
               </div>}
             </div>
           </div>

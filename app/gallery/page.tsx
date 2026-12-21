@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Camera, Film, Image as ImageIcon, Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { GalleryVideo } from '../components/GalleryVideo';
 import { GalleryImage } from '../components/GalleryImage';
+import { LanguageToggle, useLanguage } from '../components/LanguageProvider';
 import {
   POST_WEDDING_MEDIA,
   isGalleryVideo,
@@ -25,22 +26,29 @@ const TABS: { id: FilterTab; label: string }[] = [
 ];
 
 export default function GalleryPage() {
+  const { t, text } = useLanguage();
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [driveItems, setDriveItems] = useState<GalleryMediaItem[]>([]);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch('/api/gallery')
-      .then((res) => (res.ok ? res.json() : []))
-      .then((json) => {
-        if (Array.isArray(json) && json.length > 0) {
-          setDriveItems(json);
-        }
+    const controller = new AbortController();
+    fetch('/api/gallery', { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error('Gallery request failed');
+        return res.json();
       })
-      .catch(() => {
-        // Optional Drive fallback; ignore if not configured yet
-      });
-  }, []);
+      .then((json) => {
+        if (!Array.isArray(json)) throw new Error('Invalid gallery data');
+        if (controller.signal.aborted) return;
+        setDriveItems(json);
+        setLoadState('ready');
+      })
+      .catch(() => { if (!controller.signal.aborted) setLoadState('error'); });
+    return () => controller.abort();
+  }, [attempt]);
 
   const allItems = useMemo(() => [...POST_WEDDING_MEDIA, ...driveItems].filter(({ category }) => !['album', 'photobooth-album', 'tunang', 'photobooth-2'].includes(category)), [driveItems]);
 
@@ -102,8 +110,9 @@ export default function GalleryPage() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/80 border border-[#D6C7B5]/30 text-[10px] font-black uppercase tracking-[0.2em] text-[#4A443F] shadow-sm hover:bg-white hover:shadow-md transition-all"
           >
             <ArrowLeft size={14} />
-            Invite
+            {text('Jemputan', 'Invite')}
           </Link>
+          <LanguageToggle />
           <span className="text-[9px] font-bold uppercase tracking-[0.3em] text-[#A39584]">
             08.08.2026
           </span>
@@ -119,9 +128,9 @@ export default function GalleryPage() {
             Aimi Najwa &amp; Zulhilmi
           </p>
           <h1 className="text-3xl md:text-4xl font-serif italic text-[#4A443F]">
-            Post-Wedding{' '}
+            {text('', 'Post-Wedding ')}
             <span className="relative inline-block">
-              Gallery
+              {text('Galeri', 'Gallery')}
               <svg
                 className="absolute -bottom-1.5 left-0 w-full"
                 viewBox="0 0 100 8"
@@ -135,10 +144,10 @@ export default function GalleryPage() {
                   strokeLinecap="round"
                 />
               </svg>
-            </span>
+            </span>{text(' Selepas Majlis', '')}
           </h1>
           <p className="text-[11px] text-[#A39584] tracking-wide">
-            Nikah, Sanding, Prewedding, Photobooth &amp; Wedding Films
+            {text('Nikah, Sanding, Pra-perkahwinan, Photobooth & Filem Perkahwinan', 'Nikah, Sanding, Prewedding, Photobooth & Wedding Films')}
           </p>
         </motion.div>
 
@@ -162,7 +171,7 @@ export default function GalleryPage() {
                   : 'text-[#A39584] hover:text-[#4A443F]'
               }`}
             >
-              {tab.label}
+              {tab.id === 'all' ? text('Semua', 'All') : tab.id === 'prewedding' ? text('Pra-perkahwinan', 'Prewedding') : tab.label}
               <span
                 className={`ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[8px] font-black transition-colors ${
                   activeTab === tab.id
@@ -177,8 +186,15 @@ export default function GalleryPage() {
         </motion.div>
 
         {/* Media Grid or Empty State */}
+        {loadState === 'error' && (
+          <div className="rounded-2xl border border-[#D6C7B5]/30 bg-white/70 p-4 text-center text-xs text-[#8B6F61]">
+            <p role="alert">{text('Galeri tidak dapat dimuatkan.', 'The gallery could not be loaded.')}</p>
+            <button type="button" className="min-h-11 px-4 underline" onClick={() => { setLoadState('loading'); setAttempt((value) => value + 1); }}>{t('tryAgain')}</button>
+          </div>
+        )}
+        {loadState === 'loading' && <p role="status" className="text-center text-xs">{text('Sedang memuatkan galeri…', 'Loading gallery…')}</p>}
         {filteredItems.length === 0 ? (
-          <motion.div
+          loadState === 'ready' && <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             className="bg-white/70 backdrop-blur-md border border-[#D6C7B5]/20 rounded-[2rem] p-10 md:p-14 text-center shadow-sm space-y-4"
@@ -194,20 +210,10 @@ export default function GalleryPage() {
             </div>
             <div className="space-y-1.5">
               <h2 className="text-xs font-black uppercase tracking-[0.25em] text-[#4A443F]">
-                {activeTab === 'all'
-                  ? 'No Media Added Yet'
-                  : `No ${activeTab} Media Yet`}
+                 {t('noMedia')}
               </h2>
               <p className="text-xs text-[#A39584] max-w-sm mx-auto leading-relaxed">
-                This gallery is ready. Drop files into{' '}
-                <code className="text-[11px] bg-[#F3EFE9] px-1.5 py-0.5 rounded">
-                   public/gallery/{activeTab === 'all' ? 'nikah|sanding|prewedding|photobooth|video' : activeTab}
-                </code>{' '}
-                and list them in{' '}
-                <code className="text-[11px] bg-[#F3EFE9] px-1.5 py-0.5 rounded">
-                  app/data/postWeddingGallery.ts
-                </code>
-                .
+                 {text('Belum ada gambar atau video dalam kategori ini.', 'No photos or videos have been shared in this category yet.')}
               </p>
             </div>
           </motion.div>
@@ -281,7 +287,7 @@ export default function GalleryPage() {
           </div>
           {allItems.length > 0 && (
             <span className="text-[8px] uppercase tracking-[0.3em] text-[#A39584]/50">
-              {allItems.length} memories captured
+              {text(`${allItems.length} kenangan dirakam`, `${allItems.length} ${allItems.length === 1 ? 'memory' : 'memories'} captured`)}
             </span>
           )}
         </div>
@@ -317,6 +323,7 @@ export default function GalleryPage() {
                   )}
                   <button
                     type="button"
+                    aria-label={t('close')}
                     onClick={() => setSelectedIndex(null)}
                     className="p-2 rounded-full bg-[#F3EFE9] text-[#4A443F] hover:bg-[#E8DED1] transition-colors"
                   >
@@ -331,9 +338,11 @@ export default function GalleryPage() {
                 ) : (
                   <GalleryImage
                     src={selectedItem.src}
-                    alt={selectedItem.title || 'Wedding photo'}
+                    key={selectedItem.id}
+                    alt={selectedItem.title || text('Foto perkahwinan', 'Wedding photo')}
                     watermark
                     fitToFrame
+                    allowRetry
                   />
                 )}
               </div>
@@ -351,14 +360,14 @@ export default function GalleryPage() {
                     onClick={handlePrev}
                     className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#F3EFE9] text-[10px] font-black uppercase tracking-widest text-[#4A443F] hover:bg-[#E8DED1]"
                   >
-                    <ChevronLeft size={14} /> Prev
+                    <ChevronLeft size={14} /> {t('previous')}
                   </button>
                   <button
                     type="button"
                     onClick={handleNext}
                     className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[#F3EFE9] text-[10px] font-black uppercase tracking-widest text-[#4A443F] hover:bg-[#E8DED1]"
                   >
-                    Next <ChevronRight size={14} />
+                    {t('next')} <ChevronRight size={14} />
                   </button>
                 </div>
               )}

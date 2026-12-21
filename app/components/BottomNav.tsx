@@ -3,6 +3,7 @@
 import type { RefObject } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { TabId } from '../types/wedding';
+import { LanguageToggle, useLanguage } from './LanguageProvider';
 
 interface BottomNavProps {
   visible: boolean;
@@ -27,13 +28,18 @@ export function BottomNav({
   onRestart,
   onSelectTab,
 }: BottomNavProps) {
+  const { t } = useLanguage();
   if (!visible) return null;
 
   return (
-    <nav
-      ref={navRef}
-      className="fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center p-1.5 bg-white/40 backdrop-blur-2xl border border-white/60 rounded-full shadow-[0_20px_50px_rgba(214,199,181,0.2)] z-[200] pointer-events-auto max-w-[90vw]"
-    >
+    <>
+      <div className="fixed right-4 top-[max(1rem,env(safe-area-inset-top))] z-[210] pointer-events-auto sm:right-6">
+        <LanguageToggle className="shadow-[0_10px_30px_rgba(74,68,63,0.12)]" />
+      </div>
+      <nav
+        ref={navRef}
+        className="fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center p-1.5 bg-white/40 backdrop-blur-2xl border border-white/60 rounded-full shadow-[0_20px_50px_rgba(214,199,181,0.2)] z-[200] pointer-events-auto max-w-[90vw]"
+      >
       <button
         onClick={onRestart}
         className="ml-1 p-2.5 rounded-full text-[#A39584] transition-all duration-500 group flex-shrink-0 hover:bg-gradient-to-tr hover:from-[#D6C7B5]/30 hover:to-white hover:shadow-[0_0_15px_rgba(214,199,181,0.5)] hover:scale-110 z-10"
@@ -58,10 +64,11 @@ export function BottomNav({
                 : 'text-[#A39584]'
             }`}
           >
-            {tab.label}
+            {({ info: t('info'), calendar: t('calendarLocation'), rsvp: t('rsvp'), contact: t('contact'), wishes: t('wishes') } as Record<TabId, string>)[tab.id]}
           </button>
         ))}
       </div>
-    </nav>
+      </nav>
+    </>
   );
 }

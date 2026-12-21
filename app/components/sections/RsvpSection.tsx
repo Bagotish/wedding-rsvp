@@ -4,6 +4,7 @@ import type { FormEvent, RefObject } from 'react';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'framer-motion';
 import { WeddingImage } from '../WeddingImage';
+import { useLanguage } from '../LanguageProvider';
 
 interface RsvpSectionProps {
   sectionRef: RefObject<HTMLDivElement | null>;
@@ -64,6 +65,7 @@ export function RsvpSection({
   onShowToast,
   onOpenCalendarModal,
 }: RsvpSectionProps) {
+  const { text } = useLanguage();
   return (
     <motion.section
       ref={sectionRef}
@@ -84,7 +86,7 @@ export function RsvpSection({
           <button
             onClick={() => {
               if (isRsvpLocked) {
-                onShowToast('RSVP SUDAH DITUTUP', 'error');
+                onShowToast(text('Maaf, RSVP telah ditutup.', 'Sorry, RSVP is now closed.'), 'error');
               } else {
                 onChangeSubTabAction('rsvp');
                 onClearPreview();
@@ -114,9 +116,9 @@ export function RsvpSection({
             onClick={() => {
               const now = new Date();
               if (now < liveStartDate) {
-                onShowToast('LIVE SNAP AKAN DIBUKA PADA 08.08.2026', 'error');
+                onShowToast(text('Live Snap akan dibuka pada 08.08.2026.', 'Live Snap opens on 08.08.2026.'), 'error');
               } else if (now > liveEndDate) {
-                onShowToast('LIVE SNAP SUDAH DITUTUP', 'error');
+                onShowToast(text('Live Snap telah ditutup.', 'Live Snap is now closed.'), 'error');
               } else {
                 onChangeSubTabAction('live');
                 onClearPreview();
@@ -197,7 +199,7 @@ export function RsvpSection({
                   <div className="space-y-2">
                     <input
                       name="name"
-                      placeholder="NAMA"
+                        placeholder={text('NAMA', 'NAME')}
                       className="w-full bg-[#FBF9F7] px-5 py-4 rounded-xl text-[10px] font-bold outline-none focus:ring-1 focus:ring-[#D6C7B5] uppercase tracking-widest transition-all"
                     />
                   </div>
@@ -295,7 +297,7 @@ export function RsvpSection({
                   <div className="space-y-2">
                     <textarea
                       name="message"
-                      placeholder="UCAPAN"
+                      placeholder={text('UCAPAN', 'MESSAGE')}
                       className="w-full bg-[#FBF9F7] px-5 py-4 rounded-xl text-[10px] font-bold outline-none focus:ring-1 focus:ring-[#D6C7B5] uppercase tracking-widest transition-all h-28"
                     />
                   </div>
@@ -304,7 +306,7 @@ export function RsvpSection({
                     disabled={loading}
                     className="w-full py-5 bg-[#4A443F] text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.3em] shadow-xl shadow-[#4A443F]/10 active:scale-[0.98] transition-all disabled:opacity-50 mt-2"
                   >
-                    {loading ? 'SEDANG DIHANTAR...' : 'HANTAR RSVP'}
+                    {loading ? text('SEDANG DIHANTAR...', 'SENDING...') : text('HANTAR RSVP', 'SEND RSVP')}
                   </button>
                 </div>
               </div>
@@ -356,7 +358,7 @@ export function RsvpSection({
                         </div>
                       </div>
                       <p className="text-[8px] font-black uppercase tracking-[0.4em] text-[#D6C7B5]">
-                        Tiada Gambar
+                        {text('Tiada Gambar', 'No Photo')}
                       </p>
                     </div>
                   )}
@@ -394,7 +396,7 @@ export function RsvpSection({
                         type="button"
                         className="w-full py-4 bg-[#4A443F] text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-lg"
                       >
-                        Ambil Gambar Live
+                        {text('Ambil Gambar Live', 'Take Live Photo')}
                       </button>
                     </div>
                   ) : (
@@ -406,12 +408,12 @@ export function RsvpSection({
                       <div className="space-y-3">
                         <input
                           name="name"
-                          placeholder="NAMA"
+                          placeholder={text('NAMA', 'NAME')}
                           className="w-full bg-[#FBF9F7] px-5 py-4 rounded-xl text-[10px] font-bold outline-none focus:ring-1 focus:ring-[#D6C7B5] uppercase tracking-widest transition-all"
                         />
                         <input
                           name="message"
-                          placeholder="CAPTION"
+                          placeholder={text('CAPTION', 'CAPTION')}
                           className="w-full bg-[#FBF9F7] px-5 py-4 rounded-xl text-[10px] font-bold outline-none focus:ring-1 focus:ring-[#D6C7B5] uppercase tracking-widest transition-all"
                         />
                       </div>
@@ -422,13 +424,13 @@ export function RsvpSection({
                           onClick={onClearPreview}
                           className="flex-1 py-4 text-[8px] font-black uppercase tracking-widest text-[#A39584]"
                         >
-                          Padam
+                          {text('Padam', 'Remove')}
                         </button>
                         <button
                           disabled={loading}
                           className="flex-[2.5] py-4 bg-[#4A443F] text-white rounded-xl text-[9px] font-black uppercase tracking-[0.2em] shadow-xl active:scale-95 transition-all"
                         >
-                          {loading ? 'Hantar...' : 'Kongsi Memori'}
+                          {loading ? text('Hantar...', 'Sending...') : text('Kongsi Memori', 'Share Memory')}
                         </button>
                       </div>
                     </motion.div>
