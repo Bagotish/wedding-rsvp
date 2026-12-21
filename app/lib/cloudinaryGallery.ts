@@ -52,6 +52,23 @@ async function resources(resourceType: 'image' | 'video', prefix: string) {
     nextCursor = page.next_cursor;
   } while (nextCursor);
 
+  // Cloudinary's dynamic-folder uploads keep the folder in asset_folder while
+  // the public ID stays at the account root. Include those assets as well as
+  // the older uploads whose public IDs contain the folder prefix.
+  if (result.length === 0) {
+    const assetFolder = prefix.replace(/\/$/, '');
+    let assetFolderCursor: string | undefined;
+    do {
+      const page = await cloudinary.v2.api.resources_by_asset_folder(assetFolder, {
+        resource_type: resourceType,
+        max_results: 500,
+        ...(assetFolderCursor ? { next_cursor: assetFolderCursor } : {}),
+      });
+      result.push(...(page.resources ?? []));
+      assetFolderCursor = page.next_cursor;
+    } while (assetFolderCursor);
+  }
+
   return result;
 }
 
