@@ -120,5 +120,6 @@ export async function getCloudinaryGalleryItems(
     );
   }
 
-  return output.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const unique = [...new Map(output.map((item) => [item.id, item])).values()];
+  return unique.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
 }
