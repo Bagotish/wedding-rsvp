@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MotionWeddingImage } from './WeddingImage';
 import { MediaWatermark } from './MediaWatermark';
 
@@ -28,6 +28,9 @@ export function GalleryImage({ src, alt, className = '', loading, fallbackSrc, w
   fitToFrame?: boolean;
 }) {
   const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    setLoaded(false);
+  }, [src]);
   const image = <>
     {!loaded && <GalleryImageLoader />}
     <img
@@ -38,7 +41,7 @@ export function GalleryImage({ src, alt, className = '', loading, fallbackSrc, w
       onError={(event) => {
         if (fallbackSrc && event.currentTarget.src !== fallbackSrc) event.currentTarget.src = fallbackSrc;
       }}
-      className={`${fitToFrame ? 'block h-auto w-auto max-h-[100cqh] max-w-[100cqw] object-contain ' : ''}${className}`}
+      className={`${fitToFrame ? 'block h-auto w-auto max-h-[100cqh] max-w-[100cqw] object-contain ' : ''}${className} transition-opacity duration-200 ${loaded ? 'opacity-100' : 'opacity-0'}`}
     />
     {watermark && <MediaWatermark {...(typeof watermark === 'object' ? watermark : {})} />}
   </>;
