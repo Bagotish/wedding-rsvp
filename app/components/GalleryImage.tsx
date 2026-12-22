@@ -43,7 +43,7 @@ export function GalleryImage({ src, alt, className = '', loading, fallbackSrc, w
       }}
       className={`${fitToFrame ? 'block h-auto w-auto max-h-[100cqh] max-w-[100cqw] object-contain ' : ''}${className} transition-opacity duration-200 ${loaded ? 'opacity-100' : 'opacity-0'}`}
     />
-    {watermark && <MediaWatermark {...(typeof watermark === 'object' ? watermark : {})} />}
+    {loaded && watermark && <MediaWatermark {...(typeof watermark === 'object' ? watermark : {})} />}
   </>;
   if (fitToFrame) {
     return (
