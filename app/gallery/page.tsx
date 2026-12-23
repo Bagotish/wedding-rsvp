@@ -218,7 +218,7 @@ export default function GalleryPage() {
             </div>
           </motion.div>
         ) : (
-          <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 auto-rows-[150px] sm:auto-rows-[190px] gap-3 md:gap-4">
+          <motion.div layout className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 auto-rows-[130px] sm:auto-rows-[180px] lg:auto-rows-[210px] gap-2.5 sm:gap-3 md:gap-4">
             {filteredItems.map((item, idx) => (
               <motion.button
                 key={item.id}
@@ -304,7 +304,7 @@ export default function GalleryPage() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.94, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-2xl bg-white rounded-3xl p-4 md:p-5 shadow-2xl space-y-3"
+              className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-3 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-5"
             >
               <div className="flex items-center justify-between px-1">
                 <span className="text-[9px] font-black uppercase tracking-[0.25em] text-[#A39584]">
@@ -328,7 +328,7 @@ export default function GalleryPage() {
                 </div>
               </div>
 
-              <div className="relative flex h-[70dvh] w-full items-center justify-center overflow-hidden rounded-2xl bg-black/5 max-h-[75vh]">
+              <div className="relative flex h-[58dvh] min-h-[18rem] w-full items-center justify-center overflow-hidden rounded-2xl bg-black/5 sm:h-[70dvh] sm:max-h-[75vh]">
                 {isGalleryVideo(selectedItem) ? (
                   <GalleryVideo key={selectedItem.id} item={selectedItem} className="aspect-video max-h-[70vh] w-full bg-black object-contain" />
                 ) : (

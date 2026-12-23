@@ -33,12 +33,12 @@ export function BottomNav({
 
   return (
     <>
-      <div className="fixed right-8 top-8 z-[210] pointer-events-auto">
+      <div className="fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[210] pointer-events-auto sm:right-6 sm:top-6 lg:right-8 lg:top-8">
         <LanguageToggle className="shadow-[0_10px_30px_rgba(74,68,63,0.12)]" />
       </div>
       <nav
         ref={navRef}
-        className="fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center p-1.5 bg-white/40 backdrop-blur-2xl border border-white/60 rounded-full shadow-[0_20px_50px_rgba(214,199,181,0.2)] z-[200] pointer-events-auto max-w-[90vw]"
+        className="fixed inset-x-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center p-1.5 bg-white/40 backdrop-blur-2xl border border-white/60 rounded-full shadow-[0_20px_50px_rgba(214,199,181,0.2)] z-[200] pointer-events-auto sm:inset-x-auto sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-[90vw]"
       >
       <button
         onClick={onRestart}

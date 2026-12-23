@@ -684,6 +684,18 @@ export function WishesMomentsSection({
 
 
 
+                  {galleryCategory === 'photobooth-2' && (
+                    <a
+                      href="https://photos.app.goo.gl/RfLCsus1aUmgD1dG9"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mx-1 inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-[#F3EFE9] px-4 py-2 text-sm font-semibold text-[#4A443F] focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      {text('Tonton video di Google Photos', 'Watch videos on Google Photos')}
+                      <ExternalLink size={15} className="shrink-0" aria-hidden="true" />
+                    </a>
+                  )}
+
                   {galleryState === 'loading' && <p role="status" className="px-1 text-xs">{text('Sedang memuatkan galeri…', 'Loading gallery…')}</p>}
                   {galleryState === 'error' && <div className="rounded-2xl border border-[#D6C7B5]/50 bg-white/70 p-3 text-center text-xs text-[#756453]">
                     <p role="alert">{text('Galeri tidak dapat dimuatkan.', 'The gallery could not be loaded.')}</p>

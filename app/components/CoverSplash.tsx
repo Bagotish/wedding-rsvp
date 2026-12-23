@@ -19,10 +19,10 @@ export function CoverSplash({ isCoverOpen, onEnter }: CoverSplashProps) {
           transition={{ duration: 1.2, ease: 'easeInOut' }}
           className="fixed inset-0 z-[100] bg-[#FCFAF7] flex flex-col items-center justify-center p-4 overflow-hidden"
         >
-          <div className="fixed right-8 top-8 z-[110]">
+          <div className="fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[110] sm:right-6 sm:top-6 lg:right-8 lg:top-8">
             <LanguageToggle />
           </div>
-          <div className="relative w-full max-w-[450px] aspect-[9/16] flex flex-col items-center justify-center">
+          <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[450px] aspect-[9/16] flex-col items-center justify-center sm:max-h-[calc(100dvh-3rem)]">
             <motion.div
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
