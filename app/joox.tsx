@@ -19,7 +19,7 @@ export interface JooxPlayerHandle {
   setPhotoboothAlbumOpen: (open: boolean) => void;
 }
 
-const ALBUM_TRACK = process.env.NEXT_PUBLIC_WEDDING_ALBUM_MUSIC_URL || '/wedding-album.mp3';
+const ALBUM_TRACK = process.env.NEXT_PUBLIC_WEDDING_ALBUM_MUSIC_URL || '/tak-kan-hilang.mp3';
 const PHOTOBOOTH_ALBUM_TRACK = process.env.NEXT_PUBLIC_PHOTOBOOTH_ALBUM_MUSIC_URL || '/she-will-be-loved.mp3';
 const FADE_OUT_MS = 800;
 const FADE_IN_MS = 1400;
@@ -257,7 +257,7 @@ const JooxPlayer = forwardRef<JooxPlayerHandle, JooxPlayerProps>(({ shouldPlay, 
           <div className="flex items-center ml-3 pr-2">
             <div className="flex flex-col mr-4 whitespace-nowrap">
               <span className="text-[8px] font-black uppercase tracking-[0.15em] text-[#4A443F] leading-none mb-1 text-nowrap">
-                {albumPlaying ? 'How Deep Is Your Love' : photoboothAlbumPlaying ? 'She Will Be Loved' : 'If you love me for me'}
+                {albumPlaying ? 'Tak Kan Hilang' : photoboothAlbumPlaying ? 'She Will Be Loved' : 'If you love me for me'}
               </span>
               <span className="text-[7px] font-bold uppercase tracking-widest text-[#A39584]/60 leading-none">
                 {isPlaying ? 'Now Playing' : 'Paused'}
