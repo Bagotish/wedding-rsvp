@@ -33,7 +33,7 @@ export function BottomNav({
 
   return (
     <>
-      <div className="fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[210] pointer-events-auto sm:right-6 sm:top-6 lg:right-8 lg:top-8">
+      <div className="fixed right-8 top-8 z-[210] flex h-11 items-center pointer-events-auto">
         <LanguageToggle className="shadow-[0_10px_30px_rgba(74,68,63,0.12)]" />
       </div>
       <nav
