@@ -114,7 +114,7 @@ const COLLECTION_PREVIEW_IDS: Partial<Record<PhotoCollection, string[]>> = {
   sanding: ['1HmlB23YkKCPKn5SZ9lTr0lbYj0ULuxMb', '15tAIbTluIv7BqCXfS6b_m2ZU_TnjvcgK', '1qhH18ntj1o6JZdwuQTnmRuAYegLc1TAc', '1fjtFNs9z1-TUyppWVxmpMalhOBKx7tNv', '1FQaYXCvTr5tiDFaD54_vIRPTEFurAFjF'],
   prewedding: ['1pHQmqcEvSwpYeBztLzRhz3J_LGuNG_TY', '1Mjz8xCqAanrQsztoLI8gG1hOIARucKJ4', '1teZiOkvQt_9M0moHV12RKEft4B-ZeYtC', '18V302BXjSHU79sP7v_-bA2rltdFaKN0H', '19_ukR9YWGspod8_rPHME4GiHh93L6zfB'],
   'photobooth-2': ['DSC09413_2', 'DSC09432_2', 'DSC09452_2', 'DSC09479_2', 'DSC09499_2', 'DSC09517_2', 'DSC09553_2', 'DSC09572_2', 'DSC09591_2', 'DSC09610_2'],
-  tunang: ['DSC01582', 'DSC01936', 'DSC01852', 'DSC00930', 'DSC01018', 'DSC01145', 'DSC01246', 'DSC01349', 'DSC01489', 'DSC01570', 'DSC01749', 'DSC01881', 'DSC01945'],
+  tunang: ['DSC01582', 'DSC01936', 'DSC01852', 'DSC01018', 'DSC01145', 'DSC01246', 'DSC01349', 'DSC01489', 'DSC01570', 'DSC01749', 'DSC01881', 'DSC01945'],
 };
 
 const PHOTO_COLLECTIONS: { id: PhotoCollection; label: string }[] = [
@@ -812,13 +812,14 @@ export function WishesMomentsSection({
                           const items = allGalleryItems.filter((item) => item.category === id);
                           const photos = items.filter((item) => !isGalleryVideo(item));
                           const videoCount = items.length - photos.length;
+                          const fallbackPhotos = id === 'tunang' ? photos.filter((photo) => photo.id !== 'cloudinary-image-tunang/DSC00930') : photos;
                           const featuredIds = COLLECTION_PREVIEW_IDS[id];
                           const previewPhotos = featuredIds
                       ? featuredIds.map((fileId) => photos.find((photo) => photo.id === `drive-${id}-${fileId}` || photo.id === `cloudinary-image-${id}/${fileId}` || photo.id === `cloudinary-video-${id}/${fileId}`)).filter((photo): photo is GalleryMediaItem => Boolean(photo))
                             : photos;
                           return (
                              <button key={id} type="button" onClick={() => changeCollection(id)} className="group relative isolate aspect-2/3 overflow-hidden rounded-2xl bg-linear-to-br from-[#776354] to-[#28211D] text-left text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white">
-                              <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? photos : undefined} maxSlides={featuredIds?.length} interval={3600 + index * 550} />
+                              <AlbumThumbnail photos={previewPhotos} fallbackPhotos={featuredIds ? fallbackPhotos : undefined} maxSlides={featuredIds?.length} interval={3600 + index * 550} />
                               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black via-black/65 to-transparent pb-3 pl-3 pr-12 pt-12 sm:pb-4 sm:pl-4 sm:pt-14">
                                 <span>
                                   <span className="block text-base font-semibold sm:text-xl">{label}</span>
